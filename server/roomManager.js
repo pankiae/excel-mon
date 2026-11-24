@@ -1,4 +1,5 @@
 const MAX_HP = 100;
+const MAX_PER_TEAM = 4;
 
 // Rooms map: roomId -> room object
 const rooms = new Map();
@@ -8,10 +9,10 @@ function getOrCreateRoom(roomId) {
     rooms.set(roomId, {
       id: roomId,
       players: {},
-      scores: { 1: 0, 2: 0 },
+      scores: { A: 0, B: 0 },
       round: 1,
       roundOver: false,
-      formula: '=READY("Waiting for Player 2...")'
+      formula: '=READY("Waiting for players...")'
     });
   }
   return rooms.get(roomId);
@@ -25,25 +26,34 @@ function deleteRoom(roomId) {
   rooms.delete(roomId);
 }
 
-function getSlotForNewPlayer(room) {
-  const taken = new Set(Object.values(room.players).map(p => p.slot));
-  if (!taken.has(1)) return 1;
-  if (!taken.has(2)) return 2;
-  return null;
+function getTeamCounts(room) {
+  let A = 0;
+  let B = 0;
+  for (const p of Object.values(room.players)) {
+    if (p.team === 'A') A++;
+    else if (p.team === 'B') B++;
+  }
+  return { A, B };
 }
 
-function getSpawnForSlot(slot) {
-  if (slot === 1) return { x: 260, y: 390, facing: 1 };
-  return { x: 1050, y: 390, facing: -1 };
+function getSpawnForTeam(team, indexOnTeam) {
+  const idx = indexOnTeam % MAX_PER_TEAM;
+  // Spread teammates neatly across different rows/columns on their side
+  const rowOffsets = [150, 276, 402, 528];
+  const y = rowOffsets[idx];
+  if (team === 'A') {
+    return { x: 160 + (idx % 2) * 90, y, facing: 1 };
+  }
+  return { x: 1150 - (idx % 2) * 90, y, facing: -1 };
 }
 
-function createPlayer(socketId, slot) {
-  const spawn = getSpawnForSlot(slot);
+function createPlayer(socketId, name, team, indexOnTeam) {
+  const spawn = getSpawnForTeam(team, indexOnTeam);
   return {
     id: socketId,
-    slot,
-    name: slot === 1 ? 'P1 (Red)' : 'P2 (Blue)',
-    color: slot === 1 ? '#d93025' : '#1a73e8',
+    name: name.slice(0, 16),
+    team,
+    color: team === 'A' ? '#d93025' : '#1a73e8',
     x: spawn.x,
     y: spawn.y,
     vx: 0,
@@ -63,17 +73,21 @@ function getPublicRoomState(room) {
     scores: room.scores,
     round: room.round,
     roundOver: room.roundOver,
-    formula: room.formula
+    formula: room.formula,
+    teamCounts: getTeamCounts(room)
   };
 }
 
 function resetPlayersForNextRound(room) {
   room.round += 1;
   room.roundOver = false;
-  room.formula = `=FIGHT(P1, P2) // Round ${room.round}`;
+  room.formula = `=FIGHT(TeamA, TeamB) // Round ${room.round}`;
 
+  let idxA = 0;
+  let idxB = 0;
   for (const p of Object.values(room.players)) {
-    const spawn = getSpawnForSlot(p.slot);
+    const idx = p.team === 'A' ? idxA++ : idxB++;
+    const spawn = getSpawnForTeam(p.team, idx);
     p.x = spawn.x;
     p.y = spawn.y;
     p.vx = 0;
@@ -87,11 +101,12 @@ function resetPlayersForNextRound(room) {
 
 module.exports = {
   MAX_HP,
+  MAX_PER_TEAM,
   getOrCreateRoom,
   getRoom,
   deleteRoom,
-  getSlotForNewPlayer,
-  getSpawnForSlot,
+  getTeamCounts,
+  getSpawnForTeam,
   createPlayer,
   getPublicRoomState,
   resetPlayersForNextRound

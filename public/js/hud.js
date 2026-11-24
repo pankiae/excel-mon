@@ -35,21 +35,21 @@ export function setBossModeUI(active) {
 }
 
 export function updateHud() {
-  const isP1 = state.mySlot === 1;
-  myHudEl.classList.toggle('p1', isP1);
-  myHudEl.classList.toggle('p2', !isP1);
-  myDotEl.classList.toggle('p1-dot', isP1);
-  myDotEl.classList.toggle('p2-dot', !isP1);
-  myNameEl.textContent = `You (P${state.mySlot})`;
+  const isTeamA = state.myTeam === 'A';
+  myHudEl.classList.toggle('p1', isTeamA);
+  myHudEl.classList.toggle('p2', !isTeamA);
+  myDotEl.classList.toggle('p1-dot', isTeamA);
+  myDotEl.classList.toggle('p2-dot', !isTeamA);
+  myNameEl.textContent = state.myName ? `${state.myName} (Team ${state.myTeam})` : 'You';
 
   const hp = Math.max(0, Math.min(100, Math.round(state.me.hp)));
   myHpEl.style.width = `${hp}%`;
-  myHpTextEl.textContent = `${hp} HP`;
+  myHpTextEl.textContent = hp > 0 ? `${hp} HP` : 'KO';
 }
 
 export function setScores(scores) {
-  p1ScoreEl.textContent = scores?.[1] || 0;
-  p2ScoreEl.textContent = scores?.[2] || 0;
+  p1ScoreEl.textContent = scores?.A || 0;
+  p2ScoreEl.textContent = scores?.B || 0;
 }
 
 export function setRound(round) {

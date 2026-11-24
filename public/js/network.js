@@ -15,25 +15,75 @@ export function createNetwork() {
   const params = new URLSearchParams(window.location.search);
   const roomId = params.get('room') || 'Sheet1';
   setRoomLabel(roomId);
-  socket.emit('joinRoom', { roomId });
+
+  const joinModal = document.getElementById('join-modal');
+  const nameInput = document.getElementById('player-name-input');
+  const btnTeamA = document.getElementById('btn-team-a');
+  const btnTeamB = document.getElementById('btn-team-b');
+  const teamACountEl = document.getElementById('team-a-count');
+  const teamBCountEl = document.getElementById('team-b-count');
+  const joinErrorEl = document.getElementById('join-error');
+
+  // Fetch initial team counts for the join modal
+  socket.emit('getLobbyInfo', { roomId });
+
+  function updateLobbyCounts(counts, maxPerTeam = 4) {
+    if (!counts) return;
+    teamACountEl.textContent = `${counts.A} / ${maxPerTeam}`;
+    teamBCountEl.textContent = `${counts.B} / ${maxPerTeam}`;
+    btnTeamA.disabled = counts.A >= maxPerTeam;
+    btnTeamB.disabled = counts.B >= maxPerTeam;
+  }
+
+  function attemptJoin(team) {
+    const name = nameInput.value.trim();
+    if (!name) {
+      joinErrorEl.textContent = 'Please enter your name first.';
+      nameInput.focus();
+      return;
+    }
+    joinErrorEl.textContent = '';
+    socket.emit('joinRoom', { roomId, name, team });
+  }
+
+  btnTeamA.addEventListener('click', () => attemptJoin('A'));
+  btnTeamB.addEventListener('click', () => attemptJoin('B'));
+  nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      if (!btnTeamA.disabled) attemptJoin('A');
+      else if (!btnTeamB.disabled) attemptJoin('B');
+    }
+  });
+  nameInput.focus();
 
   function syncRoomState(roomState) {
     state.players = roomState.players || {};
     state.roundOver = !!roomState.roundOver;
-    setFormula(roomState.formula || '=READY()');
+    if (!state.bossMode) setFormula(roomState.formula || '=READY()');
     setRound(roomState.round || 1);
     setScores(roomState.scores);
+    if (roomState.teamCounts) updateLobbyCounts(roomState.teamCounts);
     updateHud();
   }
 
-  socket.on('roomFull', () => {
-    setStatus('Room is full (2/2). Try ?room=Sheet2');
-    showBanner('ROOM FULL — Try ?room=Sheet2');
+  socket.on('lobbyUpdate', ({ roomId: rId, teamCounts, maxPerTeam }) => {
+    if (rId === roomId) {
+      updateLobbyCounts(teamCounts, maxPerTeam);
+    }
   });
 
-  socket.on('init', ({ id, slot, roomState }) => {
+  socket.on('teamFull', ({ team, teamCounts }) => {
+    updateLobbyCounts(teamCounts);
+    joinErrorEl.textContent = `Team ${team} is full (4/4). Choose the other team.`;
+  });
+
+  socket.on('init', ({ id, name, team, roomState }) => {
+    state.joined = true;
     state.myId = id;
-    state.mySlot = slot;
+    state.myName = name;
+    state.myTeam = team;
+    joinModal.classList.add('hidden');
+
     syncRoomState(roomState);
     const p = roomState.players[id];
     if (p) {
@@ -42,7 +92,8 @@ export function createNetwork() {
       state.me.facing = p.facing;
       state.me.hp = p.hp;
     }
-    setStatus(`You: P${slot} (${slot === 1 ? 'Red' : 'Blue'})`);
+    setStatus(`${name} · Team ${team} (${team === 'A' ? 'Red' : 'Blue'})`);
+    updateHud();
   });
 
   socket.on('roomUpdate', syncRoomState);
@@ -54,7 +105,7 @@ export function createNetwork() {
   });
 
   socket.on('hitApplied', ({ targetId, damage, kx, ky, targetHp, formula }) => {
-    setFormula(formula);
+    if (!state.bossMode) setFormula(formula);
     if (state.players[targetId]) state.players[targetId].hp = targetHp;
     if (targetId === state.myId) {
       state.me.hp = targetHp;
@@ -74,7 +125,7 @@ export function createNetwork() {
   });
 
   socket.on('webbed', ({ targetId, damage, targetHp, durationMs, formula }) => {
-    setFormula(formula);
+    if (!state.bossMode) setFormula(formula);
     if (state.players[targetId]) state.players[targetId].hp = targetHp;
     if (targetId === state.myId) {
       state.me.hp = targetHp;
@@ -83,26 +134,18 @@ export function createNetwork() {
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
     if (t) {
-      state.hitEffects.push({ x: t.x, y: t.y, text: `WEBBED -${damage}`, life: 0.8, color: '#1a73e8' });
+      state.hitEffects.push({ x: t.x, y: t.y, text: `-${damage}`, life: 0.7, color: '#1a73e8' });
     }
     updateHud();
   });
 
-  socket.on('respawnSolo', ({ x, y, hp }) => {
-    state.me.x = x;
-    state.me.y = y;
-    state.me.vx = 0;
-    state.me.vy = 0;
-    state.me.hp = hp;
-    state.me.web = null;
-    updateHud();
-  });
-
-  socket.on('roundEnd', ({ winnerSlot, scores, formula }) => {
+  socket.on('roundEnd', ({ winnerTeam, scores, formula }) => {
     state.roundOver = true;
-    setFormula(formula);
+    if (!state.bossMode) {
+      setFormula(formula);
+      showBanner(`TEAM ${winnerTeam} WINS THE ROUND!`);
+    }
     setScores(scores);
-    showBanner(`P${winnerSlot} WINS THE ROUND!`);
   });
 
   socket.on('roundStart', (roomState) => {
@@ -127,7 +170,6 @@ export function createNetwork() {
     emitPlayerState: (payload) => socket.emit('playerState', payload),
     emitMeleeHit: (payload) => socket.emit('meleeHit', payload),
     emitFireWebShot: (proj) => socket.emit('fireWebShot', proj),
-    emitWebShotHit: (targetId) => socket.emit('webShotHit', { targetId }),
-    emitRingOut: () => socket.emit('ringOut')
+    emitWebShotHit: (targetId) => socket.emit('webShotHit', { targetId })
   };
 }

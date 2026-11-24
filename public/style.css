@@ -342,6 +342,131 @@ html, body {
   display: none;
 }
 
+/* Join Modal (Name + Team A / Team B Selection) */
+#join-modal {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+#join-modal.hidden {
+  display: none;
+}
+
+.join-card {
+  width: 340px;
+  background: #ffffff;
+  border: 1px solid #d4d4d4;
+  border-radius: 10px;
+  padding: 20px 22px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.join-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 8px;
+}
+
+.join-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #107c41;
+}
+
+.join-sub {
+  font-size: 11px;
+  color: #5f6368;
+}
+
+.join-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #3c4043;
+}
+
+#player-name-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#player-name-input:focus {
+  border-color: #107c41;
+  box-shadow: 0 0 0 2px rgba(16, 124, 65, 0.15);
+}
+
+.team-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.team-btn {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  padding: 12px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  transition: transform 0.1s ease, opacity 0.1s ease;
+}
+
+.team-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.team-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.team-a {
+  background: #fce8e6;
+  color: #c5221f;
+  border-color: #d93025;
+}
+
+.team-b {
+  background: #e8f0fe;
+  color: #174ea6;
+  border-color: #1a73e8;
+}
+
+.team-name {
+  font-size: 14px;
+}
+
+.team-count {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.join-error {
+  min-height: 16px;
+  font-size: 11.5px;
+  color: #d93025;
+  text-align: center;
+}
+
 /* 5. Bottom Sheet Tabs */
 #sheet-tabs {
   height: 30px;

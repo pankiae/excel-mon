@@ -46,38 +46,40 @@ export function tryAttachWeb(tx, ty) {
 }
 
 export function tryMelee(emitMeleeHit) {
-  const { me, players, myId } = state;
-  if (me.attackCooldown > 0) return;
+  const { me, players, myId, myTeam } = state;
+  if (!state.joined || me.hp <= 0 || me.attackCooldown > 0) return;
 
   me.attacking = true;
   me.attackTimer = 0.18;
   me.attackCooldown = 0.38;
 
-  const opp = Object.values(players).find(p => p.id !== myId);
-  if (!opp) return;
+  // Hit any alive enemy within melee range (no friendly fire)
+  const enemies = Object.values(players).filter(p => p.id !== myId && p.team !== myTeam && p.hp > 0);
+  for (const opp of enemies) {
+    const dx = opp.x - me.x;
+    const dy = opp.y - me.y;
+    const dist = Math.hypot(dx, dy);
 
-  const dx = opp.x - me.x;
-  const dy = opp.y - me.y;
-  const dist = Math.hypot(dx, dy);
+    if (dist < 68) {
+      const speed = Math.hypot(me.vx, me.vy);
+      const isSwingKick = Boolean(me.web) || speed > 280;
+      const damage = isSwingKick ? 18 : 11;
+      const dir = dx >= 0 ? 1 : -1;
 
-  if (dist < 64) {
-    const speed = Math.hypot(me.vx, me.vy);
-    const isSwingKick = Boolean(me.web) || speed > 280;
-    const damage = isSwingKick ? 18 : 11;
-    const dir = dx >= 0 ? 1 : -1;
-
-    emitMeleeHit({
-      targetId: opp.id,
-      damage,
-      kx: dir * (isSwingKick ? 420 : 250),
-      ky: isSwingKick ? -280 : -180,
-      isSwingKick
-    });
+      emitMeleeHit({
+        targetId: opp.id,
+        damage,
+        kx: dir * (isSwingKick ? 420 : 250),
+        ky: isSwingKick ? -280 : -180,
+        isSwingKick
+      });
+    }
   }
 }
 
 export function tryWebShot(emitFireWebShot) {
   const { me, mouse, webProjectiles } = state;
+  if (!state.joined || me.hp <= 0) return;
   // Strictly one active bullet at a time per player
   if (me.webShotCooldown > 0 || webProjectiles.some(p => p.fromMe)) return;
   me.webShotCooldown = 0.25;
@@ -96,9 +98,10 @@ export function tryWebShot(emitFireWebShot) {
 }
 
 export function updatePhysics(dt, net) {
-  if (state.roundOver) return;
+  if (!state.joined || state.roundOver) return;
 
-  const { me, keys, players, myId, webProjectiles, hitEffects } = state;
+  const { me, keys, players, myId, myTeam, webProjectiles, hitEffects } = state;
+  if (me.hp <= 0) return;
   const isWebbed = performance.now() < me.webbedUntil;
   const speedMult = isWebbed ? 0.45 : 1;
 
@@ -212,8 +215,8 @@ export function updatePhysics(dt, net) {
     me.onGround = true;
   }
 
-  // Projectiles
-  const opp = Object.values(players).find(p => p.id !== myId);
+  // Projectiles (hit any alive enemy on the opposite team)
+  const enemies = Object.values(players).filter(p => p.id !== myId && p.team !== myTeam && p.hp > 0);
   for (let i = webProjectiles.length - 1; i >= 0; i--) {
     const p = webProjectiles[i];
     p.x += p.vx * dt;
@@ -222,10 +225,13 @@ export function updatePhysics(dt, net) {
 
     let remove = p.life <= 0 || p.x < HEADER_W || p.x > WORLD_W || p.y < HEADER_H || p.y > WORLD_H;
 
-    if (!remove && p.fromMe && opp) {
-      if (Math.hypot(p.x - opp.x, p.y - opp.y) < PLAYER_R + 8) {
-        net.emitWebShotHit(opp.id);
-        remove = true;
+    if (!remove && p.fromMe) {
+      for (const opp of enemies) {
+        if (Math.hypot(p.x - opp.x, p.y - opp.y) < PLAYER_R + 8) {
+          net.emitWebShotHit(opp.id);
+          remove = true;
+          break;
+        }
       }
     }
 
