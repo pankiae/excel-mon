@@ -82,8 +82,8 @@ export function createRenderer(canvas, viewport) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-    // 2. Thin spreadsheet gridlines
-    ctx.strokeStyle = '#e1e3e1';
+    // 2. Authentic Office Excel thin gridlines (#d4d4d4)
+    ctx.strokeStyle = '#d4d4d4';
     ctx.lineWidth = 1;
     for (let c = 0; c <= COLS; c++) {
       const x = HEADER_W + c * CELL_W + 0.5;
@@ -101,70 +101,70 @@ export function createRenderer(canvas, viewport) {
     }
 
     // 3. Subtle #REF! bottom edge
-    ctx.fillStyle = 'rgba(217, 48, 37, 0.06)';
-    ctx.fillRect(HEADER_W, WORLD_H - 14, COLS * CELL_W, 14);
+    ctx.fillStyle = 'rgba(217, 48, 37, 0.05)';
+    ctx.fillRect(HEADER_W, WORLD_H - 12, COLS * CELL_W, 12);
     ctx.fillStyle = '#c5221f';
-    ctx.font = '500 10px "Roboto Mono", Consolas, monospace';
+    ctx.font = '500 9px Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('#REF! (OUT OF BOUNDS)', HEADER_W + (COLS * CELL_W) / 2, WORLD_H - 7);
+    ctx.fillText('#REF! (OUT OF BOUNDS)', HEADER_W + (COLS * CELL_W) / 2, WORLD_H - 6);
 
     // 4. Solid formatted Excel cells
     for (const b of blocks) {
       ctx.fillStyle = b.color;
       ctx.fillRect(b.x + 1, b.y + 1, b.w - 1, b.h - 1);
 
-      ctx.strokeStyle = '#9aa0a6';
+      ctx.strokeStyle = '#bfbfbf';
       ctx.lineWidth = 1;
       ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w, b.h);
 
       ctx.fillStyle = b.textColor;
-      ctx.font = `${b.bold ? '600' : '400'} 11px Arial, sans-serif`;
+      ctx.font = `${b.bold ? '600' : '400'} 10.5px Calibri, "Segoe UI", Arial, sans-serif`;
       ctx.textBaseline = 'middle';
       if (b.align === 'right') {
         ctx.textAlign = 'right';
-        ctx.fillText(b.label, b.x + b.w - 7, b.y + b.h / 2);
+        ctx.fillText(b.label, b.x + b.w - 4, b.y + b.h / 2 + 0.5);
       } else {
         ctx.textAlign = 'left';
-        ctx.fillText(b.label, b.x + 7, b.y + b.h / 2);
+        ctx.fillText(b.label, b.x + 4, b.y + b.h / 2 + 0.5);
       }
     }
 
-    // 5. Active hovered cell selection box + fill handle
+    // 5. Active hovered cell selection box (Excel green #107c41 + fill handle)
     const hx = HEADER_W + hoveredCell.c * CELL_W;
     const hy = HEADER_H + hoveredCell.r * CELL_H;
-    ctx.strokeStyle = '#1a73e8';
+    ctx.strokeStyle = '#107c41';
     ctx.lineWidth = 2;
     ctx.strokeRect(hx + 1, hy + 1, CELL_W - 1, CELL_H - 1);
-    ctx.fillStyle = '#1a73e8';
-    ctx.fillRect(hx + CELL_W - 4, hy + CELL_H - 4, 6, 6);
+    ctx.fillStyle = '#107c41';
+    ctx.fillRect(hx + CELL_W - 3, hy + CELL_H - 3, 5, 5);
 
-    // 6. Column & Row headers
-    ctx.fillStyle = '#f8f9fa';
+    // 6. Column & Row headers (Microsoft 365 Excel style)
+    ctx.fillStyle = '#f3f3f3';
     ctx.fillRect(0, 0, WORLD_W, HEADER_H);
     ctx.fillRect(0, 0, HEADER_W, WORLD_H);
 
-    ctx.fillStyle = '#d3e3fd';
+    ctx.fillStyle = '#d3f0e0';
     ctx.fillRect(HEADER_W + hoveredCell.c * CELL_W, 0, CELL_W, HEADER_H);
     ctx.fillRect(0, HEADER_H + hoveredCell.r * CELL_H, HEADER_W, CELL_H);
 
-    ctx.strokeStyle = '#d2d4d6';
+    ctx.strokeStyle = '#d4d4d4';
     ctx.lineWidth = 1;
-    ctx.font = '500 11px Arial, sans-serif';
+    ctx.font = '400 11px Calibri, "Segoe UI", Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
     for (let c = 0; c < COLS; c++) {
       const x = HEADER_W + c * CELL_W;
       ctx.strokeRect(x + 0.5, 0.5, CELL_W, HEADER_H);
-      ctx.fillStyle = c === hoveredCell.c ? '#0b57d0' : '#444746';
-      ctx.fillText(String.fromCharCode(65 + c), x + CELL_W / 2, HEADER_H / 2);
+      ctx.fillStyle = c === hoveredCell.c ? '#107c41' : '#444444';
+      ctx.fillText(String.fromCharCode(65 + c), x + CELL_W / 2, HEADER_H / 2 + 0.5);
     }
     for (let r = 0; r < ROWS; r++) {
       const y = HEADER_H + r * CELL_H;
       ctx.strokeRect(0.5, y + 0.5, HEADER_W, CELL_H);
-      ctx.fillStyle = r === hoveredCell.r ? '#0b57d0' : '#444746';
-      ctx.fillText(String(r + 1), HEADER_W / 2, y + CELL_H / 2);
+      ctx.fillStyle = r === hoveredCell.r ? '#107c41' : '#444444';
+      ctx.fillText(String(r + 1), HEADER_W / 2, y + CELL_H / 2 + 0.5);
     }
 
     // Top-left select-all corner

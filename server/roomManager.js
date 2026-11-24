@@ -33,8 +33,8 @@ function getSlotForNewPlayer(room) {
 }
 
 function getSpawnForSlot(slot) {
-  if (slot === 1) return { x: 220, y: 420, facing: 1 };
-  return { x: 1060, y: 420, facing: -1 };
+  if (slot === 1) return { x: 260, y: 390, facing: 1 };
+  return { x: 1050, y: 390, facing: -1 };
 }
 
 function createPlayer(socketId, slot) {
