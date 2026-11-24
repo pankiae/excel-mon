@@ -100,16 +100,7 @@ export function createRenderer(canvas, viewport) {
       ctx.stroke();
     }
 
-    // 3. Subtle #REF! bottom edge
-    ctx.fillStyle = 'rgba(217, 48, 37, 0.05)';
-    ctx.fillRect(HEADER_W, WORLD_H - 12, COLS * CELL_W, 12);
-    ctx.fillStyle = '#c5221f';
-    ctx.font = '500 9px Consolas, monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('#REF! (OUT OF BOUNDS)', HEADER_W + (COLS * CELL_W) / 2, WORLD_H - 6);
-
-    // 4. Solid formatted Excel cells
+    // 3. Solid formatted Excel cells (if any)
     for (const b of blocks) {
       ctx.fillStyle = b.color;
       ctx.fillRect(b.x + 1, b.y + 1, b.w - 1, b.h - 1);
