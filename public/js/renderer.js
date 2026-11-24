@@ -185,10 +185,12 @@ export function createRenderer(canvas, viewport) {
     ctx.fill();
     ctx.stroke();
 
-    // Compact Alan Becker-style Crossbow with pull-back & snap-release animation
+    // Compact Alan Becker-style Crossbow with pull-back, snap-release, and arrow reload animation
     if (!isClimbing && !p.web && !p.attacking) {
       const pull = p.bowPull || 0;
       const release = p.bowRelease || 0;
+      const reload = p.reloadProgress ?? 1;
+      const isReloading = reload < 1;
       const aimAngle = !isOpponent
         ? Math.atan2(state.mouse.y - shoulderY, state.mouse.x - shoulderX)
         : (dir > 0 ? 0 : Math.PI);
@@ -198,8 +200,55 @@ export function createRenderer(canvas, viewport) {
       const handX = shoulderX + Math.cos(aimAngle) * (10 - recoil);
       const handY = shoulderY + Math.sin(aimAngle) * (10 - recoil);
 
-      // Draw back hand pulling the bowstring when charging
-      if (pull > 0.05) {
+      // Reload animation: back hand reaches behind shoulder (0..0.5) then slots arrow onto rail (0.5..1)
+      if (isReloading) {
+        const quiverX = shoulderX - dir * 10;
+        const quiverY = shoulderY - 8;
+        const railX = handX + Math.cos(aimAngle) * 2;
+        const railY = handY + Math.sin(aimAngle) * 2;
+
+        let loadHandX;
+        let loadHandY;
+        if (reload < 0.5) {
+          const u = reload / 0.5;
+          loadHandX = shoulderX + (quiverX - shoulderX) * u;
+          loadHandY = shoulderY + (quiverY - shoulderY) * u;
+        } else {
+          const u = (reload - 0.5) / 0.5;
+          loadHandX = quiverX + (railX - quiverX) * u;
+          loadHandY = quiverY + (railY - quiverY) * u;
+        }
+
+        // Back arm reaching for & loading the arrow
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.moveTo(shoulderX, shoulderY);
+        ctx.lineTo(loadHandX, loadHandY);
+        ctx.stroke();
+
+        // Draw the arrow in the reloading hand on the way to the crossbow
+        if (reload >= 0.4) {
+          ctx.save();
+          ctx.translate(loadHandX, loadHandY);
+          ctx.rotate(aimAngle);
+          ctx.strokeStyle = '#3c4043';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-6, 0);
+          ctx.lineTo(9, 0);
+          ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(13, 0);
+          ctx.lineTo(7, -2.8);
+          ctx.lineTo(7, 2.8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      } else if (pull > 0.05) {
+        // Draw back hand pulling the bowstring when charging
         const pullDist = 2 - pull * 9;
         const stringHandX = handX + Math.cos(aimAngle) * pullDist;
         const stringHandY = handY + Math.sin(aimAngle) * pullDist;

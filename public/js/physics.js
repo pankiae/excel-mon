@@ -77,12 +77,15 @@ export function tryMelee(emitMeleeHit) {
   }
 }
 
+const BOW_RELOAD_TIME = 0.45;
+
 export function tryWebShot(emitFireWebShot) {
   const { me, mouse, webProjectiles } = state;
   if (!state.joined || me.hp <= 0) return;
-  // Strictly one active bullet at a time per player
+  // Strictly one active bullet at a time per player + reload gap
   if (me.webShotCooldown > 0 || webProjectiles.some(p => p.fromMe)) return;
-  me.webShotCooldown = 0.25;
+  me.webShotCooldown = BOW_RELOAD_TIME;
+  me.reloadProgress = 0;
   me.bowRelease = 1;
 
   const angle = Math.atan2(mouse.y - me.y, mouse.x - me.x);
@@ -115,10 +118,15 @@ export function updatePhysics(dt, net) {
     if (me.attackTimer <= 0) me.attacking = false;
   }
   if (me.attackCooldown > 0) me.attackCooldown -= dt;
-  if (me.webShotCooldown > 0) me.webShotCooldown -= dt;
+  if (me.webShotCooldown > 0) {
+    me.webShotCooldown = Math.max(0, me.webShotCooldown - dt);
+    me.reloadProgress = 1 - me.webShotCooldown / BOW_RELOAD_TIME;
+  } else {
+    me.reloadProgress = 1;
+  }
 
-  // Crossbow pull-back charge (while holding Left-Click) & snap-release decay
-  if (state.mouse.leftDown && !me.web && !me.climbing) {
+  // Crossbow pull-back charge (only when reloaded & holding Left-Click) & snap-release decay
+  if (state.mouse.leftDown && me.webShotCooldown <= 0 && !me.web && !me.climbing) {
     me.bowPull = Math.min(1, me.bowPull + dt * 4.5);
   } else {
     me.bowPull = Math.max(0, me.bowPull - dt * 8);
@@ -271,7 +279,8 @@ export function updatePhysics(dt, net) {
       wallCling: me.climbing ? 1 : 0,
       attacking: me.attacking,
       bowPull: me.bowPull,
-      bowRelease: me.bowRelease
+      bowRelease: me.bowRelease,
+      reloadProgress: me.reloadProgress
     });
   }
 }
