@@ -15,8 +15,8 @@ export const MOVE_ACCEL = 2500;
 export const MAX_MOVE_SPEED = 320;
 export const JUMP_SPEED = -420;
 export const CLIMB_SPEED = 185;
-export const PLAYER_R = 12;
-export const PLAYER_HALF_H = 14; // Distance from center to feet so feet rest directly on cell base
+export const PLAYER_R = 18;
+export const PLAYER_HALF_H = 21; // 2 cell rows tall (42px total) so feet rest directly on cell base
 
 // Clean default sheet (every row's bottom gridline acts as a cell base)
 export const blocks = [];

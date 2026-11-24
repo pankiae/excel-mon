@@ -52,23 +52,23 @@ export function createRenderer(canvas, viewport) {
       ctx.restore();
     }
 
-    // Alan Becker stick figure proportions (feet sit at p.y + 14 on the cell base)
-    const feetY = p.y + 14;
-    const hipY = p.y + 3;
-    const shoulderY = p.y - 6;
-    const headR = 4.6;
+    // Alan Becker stick figure proportions — 2 cell rows tall (42px), thicker bold strokes
+    const feetY = p.y + 21;
+    const hipY = p.y + 4;
+    const shoulderY = p.y - 8;
+    const headR = 6.2;
 
     // Dynamic lean into horizontal velocity
-    const lean = isClimbing ? 0 : Math.max(-5, Math.min(5, vx * 0.014));
+    const lean = isClimbing ? 0 : Math.max(-7, Math.min(7, vx * 0.02));
     const hipX = p.x;
     const shoulderX = p.x + lean;
     const headX = shoulderX + lean * 0.35;
-    const headY = shoulderY - headR - 1.5;
+    const headY = shoulderY - headR - 2;
 
     ctx.save();
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 4.2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -84,25 +84,25 @@ export function createRenderer(canvas, viewport) {
       // Alan Becker martial-arts flying punch / kick with motion arc
       ctx.beginPath();
       ctx.moveTo(hipX, hipY);
-      ctx.lineTo(shoulderX + dir * 2, shoulderY);
+      ctx.lineTo(shoulderX + dir * 3, shoulderY);
       ctx.stroke();
 
       // Punching arm extended forward + back balance arm
-      drawLimb(shoulderX + dir * 2, shoulderY, shoulderX + dir * 9, shoulderY - 1, shoulderX + dir * 16, shoulderY - 2);
-      drawLimb(shoulderX + dir * 2, shoulderY, shoulderX - dir * 5, shoulderY + 3, shoulderX - dir * 9, shoulderY + 1);
+      drawLimb(shoulderX + dir * 3, shoulderY, shoulderX + dir * 13, shoulderY - 1, shoulderX + dir * 24, shoulderY - 2);
+      drawLimb(shoulderX + dir * 3, shoulderY, shoulderX - dir * 7, shoulderY + 4, shoulderX - dir * 13, shoulderY + 2);
 
       // Dynamic martial-arts stance legs
-      drawLimb(hipX, hipY, hipX + dir * 6, hipY + 5, hipX + dir * 10, feetY);
-      drawLimb(hipX, hipY, hipX - dir * 5, hipY + 6, hipX - dir * 9, feetY);
+      drawLimb(hipX, hipY, hipX + dir * 9, hipY + 8, hipX + dir * 15, feetY);
+      drawLimb(hipX, hipY, hipX - dir * 8, hipY + 9, hipX - dir * 13, feetY);
 
       // Crisp impact motion smear
       ctx.strokeStyle = '#f9ab00';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.arc(shoulderX + dir * 10, shoulderY - 1, 9, dir > 0 ? -0.9 : Math.PI - 0.9, dir > 0 ? 0.9 : Math.PI + 0.9);
+      ctx.arc(shoulderX + dir * 15, shoulderY - 1, 13, dir > 0 ? -0.9 : Math.PI - 0.9, dir > 0 ? 0.9 : Math.PI + 0.9);
       ctx.stroke();
       ctx.strokeStyle = color;
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 4.2;
     } else if (isClimbing) {
       // Building / stair climbing animation (alternating reaching arms & stepping knees)
       const c = Math.sin(t * 14);
@@ -112,12 +112,12 @@ export function createRenderer(canvas, viewport) {
       ctx.stroke();
 
       // Left & right arms reaching up alternately
-      drawLimb(shoulderX, shoulderY, shoulderX - 6, shoulderY - 2 + c * 3, shoulderX - 5, shoulderY - 8 + c * 4);
-      drawLimb(shoulderX, shoulderY, shoulderX + 6, shoulderY - 2 - c * 3, shoulderX + 5, shoulderY - 8 - c * 4);
+      drawLimb(shoulderX, shoulderY, shoulderX - 9, shoulderY - 3 + c * 4, shoulderX - 8, shoulderY - 12 + c * 6);
+      drawLimb(shoulderX, shoulderY, shoulderX + 9, shoulderY - 3 - c * 4, shoulderX + 8, shoulderY - 12 - c * 6);
 
       // Left & right legs stepping up/down alternately
-      drawLimb(hipX, hipY, hipX - 5, hipY + 4 - c * 3, hipX - 3, feetY - Math.max(0, c * 5));
-      drawLimb(hipX, hipY, hipX + 5, hipY + 4 + c * 3, hipX + 3, feetY - Math.max(0, -c * 5));
+      drawLimb(hipX, hipY, hipX - 8, hipY + 6 - c * 4, hipX - 5, feetY - Math.max(0, c * 7));
+      drawLimb(hipX, hipY, hipX + 8, hipY + 6 + c * 4, hipX + 5, feetY - Math.max(0, -c * 7));
     } else if (isAirborne) {
       // Airborne jump / web-zip pose
       ctx.beginPath();
@@ -127,46 +127,46 @@ export function createRenderer(canvas, viewport) {
 
       if (p.web) {
         const ang = Math.atan2(p.web.ay - shoulderY, p.web.ax - shoulderX);
-        drawLimb(shoulderX, shoulderY, shoulderX + Math.cos(ang) * 7, shoulderY + Math.sin(ang) * 7, shoulderX + Math.cos(ang) * 13, shoulderY + Math.sin(ang) * 13);
-        drawLimb(shoulderX, shoulderY, shoulderX - dir * 5, shoulderY + 4, shoulderX - dir * 8, shoulderY + 8);
+        drawLimb(shoulderX, shoulderY, shoulderX + Math.cos(ang) * 10, shoulderY + Math.sin(ang) * 10, shoulderX + Math.cos(ang) * 19, shoulderY + Math.sin(ang) * 19);
+        drawLimb(shoulderX, shoulderY, shoulderX - dir * 7, shoulderY + 6, shoulderX - dir * 12, shoulderY + 12);
       } else {
-        drawLimb(shoulderX, shoulderY, shoulderX + dir * 6, shoulderY - 4, shoulderX + dir * 9, shoulderY - 9);
-        drawLimb(shoulderX, shoulderY, shoulderX - dir * 6, shoulderY - 2, shoulderX - dir * 9, shoulderY - 6);
+        drawLimb(shoulderX, shoulderY, shoulderX + dir * 9, shoulderY - 6, shoulderX + dir * 13, shoulderY - 13);
+        drawLimb(shoulderX, shoulderY, shoulderX - dir * 9, shoulderY - 3, shoulderX - dir * 13, shoulderY - 9);
       }
       // Tucked jump legs
-      drawLimb(hipX, hipY, hipX + dir * 5, hipY + 4, hipX + dir * 2, hipY + 10);
-      drawLimb(hipX, hipY, hipX - dir * 4, hipY + 5, hipX - dir * 7, hipY + 9);
+      drawLimb(hipX, hipY, hipX + dir * 8, hipY + 6, hipX + dir * 3, hipY + 15);
+      drawLimb(hipX, hipY, hipX - dir * 6, hipY + 8, hipX - dir * 10, hipY + 13);
     } else if (isMoving && absVx > 15) {
       // Fluid Alan Becker horizontal sprint / walk cycle
       const s = Math.sin(t * 16);
-      const bob = Math.abs(Math.cos(t * 16)) * -1.8;
+      const bob = Math.abs(Math.cos(t * 16)) * -2.5;
       ctx.beginPath();
       ctx.moveTo(hipX, hipY + bob);
       ctx.lineTo(shoulderX, shoulderY + bob);
       ctx.stroke();
 
       // Pumping arms
-      drawLimb(shoulderX, shoulderY + bob, shoulderX + s * 6, shoulderY + 4 + bob, shoulderX + s * 9 + dir * 2, shoulderY + 2 + bob);
-      drawLimb(shoulderX, shoulderY + bob, shoulderX - s * 6, shoulderY + 4 + bob, shoulderX - s * 9 + dir * 2, shoulderY + 2 + bob);
+      drawLimb(shoulderX, shoulderY + bob, shoulderX + s * 9, shoulderY + 6 + bob, shoulderX + s * 13 + dir * 3, shoulderY + 3 + bob);
+      drawLimb(shoulderX, shoulderY + bob, shoulderX - s * 9, shoulderY + 6 + bob, shoulderX - s * 13 + dir * 3, shoulderY + 3 + bob);
 
       // Striding legs (feet plant cleanly at feetY)
-      drawLimb(hipX, hipY + bob, hipX + s * 6 + dir * 2, hipY + 6 + bob, hipX + s * 9, feetY);
-      drawLimb(hipX, hipY + bob, hipX - s * 6 + dir * 2, hipY + 6 + bob, hipX - s * 9, feetY);
+      drawLimb(hipX, hipY + bob, hipX + s * 9 + dir * 3, hipY + 9 + bob, hipX + s * 13, feetY);
+      drawLimb(hipX, hipY + bob, hipX - s * 9 + dir * 3, hipY + 9 + bob, hipX - s * 13, feetY);
     } else {
       // Ready fighting idle stance (subtle breathing)
-      const breathe = Math.sin(t * 4) * 0.7;
+      const breathe = Math.sin(t * 4) * 1.0;
       ctx.beginPath();
       ctx.moveTo(hipX, hipY);
       ctx.lineTo(shoulderX, shoulderY + breathe);
       ctx.stroke();
 
       // Guarded fighter arms
-      drawLimb(shoulderX, shoulderY + breathe, shoulderX + dir * 5, shoulderY + 4 + breathe, shoulderX + dir * 8, shoulderY + 1 + breathe);
-      drawLimb(shoulderX, shoulderY + breathe, shoulderX - dir * 4, shoulderY + 4 + breathe, shoulderX - dir * 2, shoulderY + 2 + breathe);
+      drawLimb(shoulderX, shoulderY + breathe, shoulderX + dir * 8, shoulderY + 6 + breathe, shoulderX + dir * 12, shoulderY + 2 + breathe);
+      drawLimb(shoulderX, shoulderY + breathe, shoulderX - dir * 6, shoulderY + 6 + breathe, shoulderX - dir * 3, shoulderY + 3 + breathe);
 
       // Planted feet on the cell base
-      drawLimb(hipX, hipY, hipX + 4, hipY + 6, hipX + 5, feetY);
-      drawLimb(hipX, hipY, hipX - 4, hipY + 6, hipX - 5, feetY);
+      drawLimb(hipX, hipY, hipX + 6, hipY + 9, hipX + 8, feetY);
+      drawLimb(hipX, hipY, hipX - 6, hipY + 9, hipX - 8, feetY);
     }
 
     // Iconic Alan Becker hollow-ring head (The Second Coming / Chosen One style)
@@ -178,10 +178,10 @@ export function createRenderer(canvas, viewport) {
 
     // Subtle player label above head
     ctx.fillStyle = '#444444';
-    ctx.font = '600 9px Consolas, "Courier New", monospace';
+    ctx.font = 'bold 10px Consolas, "Courier New", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(tag, headX, headY - 9);
+    ctx.fillText(tag, headX, headY - 12);
 
     ctx.restore();
   }
