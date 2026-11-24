@@ -108,8 +108,8 @@ export function updatePhysics(dt, net) {
   if (me.attackCooldown > 0) me.attackCooldown -= dt;
   if (me.webShotCooldown > 0) me.webShotCooldown -= dt;
 
-  // Continuous rapid-fire while holding E
-  if (keys['e']) {
+  // Continuous rapid-fire while holding Left-Click (or E)
+  if (state.mouse.leftDown || keys['e']) {
     tryWebShot(net.emitFireWebShot);
   }
 
