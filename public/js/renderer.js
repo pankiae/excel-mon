@@ -321,13 +321,66 @@ export function createRenderer(canvas, viewport) {
     }
 
     // 8. Players (Team A = Red, Team B = Blue; overhead HP bar for all enemies)
+    const isIntro = state.phase === 'intro';
+    const ease = 1 - Math.pow(1 - Math.min(1, state.introProgress), 3);
+
     for (const p of Object.values(players)) {
       const isMe = p.id === myId;
       const playerState = isMe ? me : p;
-      if ((playerState.hp ?? 100) <= 0) continue; // Hide eliminated players until next round
+      if ((playerState.hp ?? 100) <= 0) continue;
       const isEnemy = p.team !== state.myTeam;
       const color = p.team === 'A' ? '#d93025' : '#1a73e8';
-      drawSpiderFighter(playerState, color, p.name || `Team ${p.team}`, isEnemy);
+
+      if (isIntro) {
+        // Dramatic fighter entry: sprint in from left (Team A) or right (Team B) with special emote!
+        const startX = p.team === 'A' ? HEADER_W - 20 : WORLD_W + 20;
+        const entryX = startX + (p.x - startX) * ease;
+        const entryVx = ease < 0.95 ? (p.team === 'A' ? 280 : -280) : 0;
+        const entryState = {
+          ...playerState,
+          x: entryX,
+          y: p.y,
+          vx: entryVx,
+          vy: 0,
+          facing: p.team === 'A' ? 1 : -1,
+          attacking: ease >= 0.92
+        };
+        drawSpiderFighter(entryState, color, p.name || `Team ${p.team}`, false);
+
+        // Special fighter entry emote bubble
+        if (p.emote) {
+          ctx.save();
+          ctx.font = 'bold 11px "Segoe UI", Arial, sans-serif';
+          const tw = ctx.measureText(p.emote).width + 14;
+          const bx = entryX - tw / 2;
+          const by = p.y - 54;
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, tw, 20, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(p.emote, entryX, by + 10);
+          ctx.restore();
+        }
+      } else {
+        drawSpiderFighter(playerState, color, p.name || `Team ${p.team}`, isEnemy);
+      }
+    }
+
+    // Center "VS" banner during fighter entry
+    if (isIntro) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(16, 124, 65, 0.92)';
+      ctx.font = '900 42px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(state.introProgress < 0.8 ? 'TEAM A  VS  TEAM B' : 'READY...', WORLD_W / 2, WORLD_H / 2);
+      ctx.restore();
     }
 
     // 9. Floating hit text

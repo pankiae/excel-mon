@@ -98,7 +98,11 @@ export function tryWebShot(emitFireWebShot) {
 }
 
 export function updatePhysics(dt, net) {
-  if (!state.joined || state.roundOver) return;
+  if (state.phase === 'intro') {
+    state.introProgress = Math.min(1, state.introProgress + dt / 1.8);
+    return;
+  }
+  if (!state.joined || state.roundOver || state.phase !== 'playing') return;
 
   const { me, keys, players, myId, myTeam, webProjectiles, hitEffects } = state;
   if (me.hp <= 0) return;

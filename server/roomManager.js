@@ -1,6 +1,17 @@
 const MAX_HP = 100;
 const MAX_PER_TEAM = 4;
 
+const ENTRY_EMOTES = [
+  '⚡ BRING IT!',
+  '🔥 LET\'S GO!',
+  '💥 READY!',
+  '👊 FIGHT!',
+  '⚔️ NO MERCY!',
+  '🚀 INCOMING!',
+  '😈 GAME ON!',
+  '⭐ WATCH OUT!'
+];
+
 // Rooms map: roomId -> room object
 const rooms = new Map();
 
@@ -12,7 +23,10 @@ function getOrCreateRoom(roomId) {
       scores: { A: 0, B: 0 },
       round: 1,
       roundOver: false,
-      formula: '=READY("Waiting for players...")'
+      phase: 'lobby', // 'lobby' | 'countdown' | 'intro' | 'playing'
+      countdown: 0,
+      countdownTimer: null,
+      formula: '=LOBBY("Enter name & choose a team")'
     });
   }
   return rooms.get(roomId);
@@ -23,7 +37,30 @@ function getRoom(roomId) {
 }
 
 function deleteRoom(roomId) {
+  const room = rooms.get(roomId);
+  if (room && room.countdownTimer) {
+    clearInterval(room.countdownTimer);
+  }
   rooms.delete(roomId);
+}
+
+function getTeamSlots(room) {
+  const slots = {
+    A: [null, null, null, null],
+    B: [null, null, null, null]
+  };
+  for (const p of Object.values(room.players)) {
+    if (slots[p.team] && p.slotIndex >= 0 && p.slotIndex < MAX_PER_TEAM) {
+      slots[p.team][p.slotIndex] = {
+        id: p.id,
+        name: p.name,
+        team: p.team,
+        slotIndex: p.slotIndex,
+        ready: p.ready
+      };
+    }
+  }
+  return slots;
 }
 
 function getTeamCounts(room) {
@@ -36,23 +73,39 @@ function getTeamCounts(room) {
   return { A, B };
 }
 
-function getSpawnForTeam(team, indexOnTeam) {
-  const idx = indexOnTeam % MAX_PER_TEAM;
-  // Spread teammates neatly across different rows/columns on their side
+function findAvailableSlot(room, team, preferredIndex) {
+  const slots = getTeamSlots(room)[team];
+  if (
+    typeof preferredIndex === 'number' &&
+    preferredIndex >= 0 &&
+    preferredIndex < MAX_PER_TEAM &&
+    !slots[preferredIndex]
+  ) {
+    return preferredIndex;
+  }
+  return slots.findIndex(s => s === null);
+}
+
+function getSpawnForTeam(team, slotIndex) {
+  const idx = slotIndex % MAX_PER_TEAM;
   const rowOffsets = [150, 276, 402, 528];
   const y = rowOffsets[idx];
   if (team === 'A') {
-    return { x: 160 + (idx % 2) * 90, y, facing: 1 };
+    return { x: 180 + (idx % 2) * 85, y, facing: 1 };
   }
-  return { x: 1150 - (idx % 2) * 90, y, facing: -1 };
+  return { x: 1130 - (idx % 2) * 85, y, facing: -1 };
 }
 
-function createPlayer(socketId, name, team, indexOnTeam) {
-  const spawn = getSpawnForTeam(team, indexOnTeam);
+function createPlayer(socketId, name, team, slotIndex) {
+  const spawn = getSpawnForTeam(team, slotIndex);
+  const emote = ENTRY_EMOTES[(slotIndex + (team === 'B' ? 4 : 0)) % ENTRY_EMOTES.length];
   return {
     id: socketId,
-    name: name.slice(0, 16),
+    name: name.slice(0, 7),
     team,
+    slotIndex,
+    ready: false,
+    emote,
     color: team === 'A' ? '#d93025' : '#1a73e8',
     x: spawn.x,
     y: spawn.y,
@@ -73,8 +126,11 @@ function getPublicRoomState(room) {
     scores: room.scores,
     round: room.round,
     roundOver: room.roundOver,
+    phase: room.phase,
+    countdown: room.countdown,
     formula: room.formula,
-    teamCounts: getTeamCounts(room)
+    teamCounts: getTeamCounts(room),
+    slots: getTeamSlots(room)
   };
 }
 
@@ -83,11 +139,8 @@ function resetPlayersForNextRound(room) {
   room.roundOver = false;
   room.formula = `=FIGHT(TeamA, TeamB) // Round ${room.round}`;
 
-  let idxA = 0;
-  let idxB = 0;
   for (const p of Object.values(room.players)) {
-    const idx = p.team === 'A' ? idxA++ : idxB++;
-    const spawn = getSpawnForTeam(p.team, idx);
+    const spawn = getSpawnForTeam(p.team, p.slotIndex);
     p.x = spawn.x;
     p.y = spawn.y;
     p.vx = 0;
@@ -105,7 +158,9 @@ module.exports = {
   getOrCreateRoom,
   getRoom,
   deleteRoom,
+  getTeamSlots,
   getTeamCounts,
+  findAvailableSlot,
   getSpawnForTeam,
   createPlayer,
   getPublicRoomState,

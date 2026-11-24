@@ -117,33 +117,66 @@
       <canvas id="game-canvas"></canvas>
       <div id="banner" class="hidden"></div>
 
-      <!-- Join Modal: Enter Name & Choose Team A or Team B -->
+      <!-- Two-Step Onboarding Modal: Step 1 (7-char Name) -> Step 2 (4v4 Team Boxes + Ready + 5s Countdown) -->
       <div id="join-modal">
-        <div class="join-card">
+        <!-- Step 1: Name Entry (Max 7 chars including spaces) -->
+        <div class="join-card" id="step-name">
           <div class="join-header">
-            <span class="join-title">Join Sheet Match</span>
-            <span class="join-sub">4v4 · Team A vs Team B</span>
+            <span class="join-title">Enter Fighter Name</span>
+            <span class="join-sub">Max 7 characters</span>
           </div>
-          <label class="join-label" for="player-name-input">Your Name</label>
-          <input
-            id="player-name-input"
-            type="text"
-            maxlength="16"
-            placeholder="Enter your name..."
-            autocomplete="off"
-          />
-          <div class="join-label">Choose Your Team</div>
-          <div class="team-grid">
-            <button id="btn-team-a" class="team-btn team-a" type="button">
-              <span class="team-name">Team A</span>
-              <span class="team-count" id="team-a-count">0 / 4</span>
-            </button>
-            <button id="btn-team-b" class="team-btn team-b" type="button">
-              <span class="team-name">Team B</span>
-              <span class="team-count" id="team-b-count">0 / 4</span>
-            </button>
+          <label class="join-label" for="player-name-input">Name (spaces included)</label>
+          <div class="name-input-wrap">
+            <input
+              id="player-name-input"
+              type="text"
+              maxlength="7"
+              placeholder="e.g. Alex 07"
+              autocomplete="off"
+            />
+            <span id="name-char-count" class="char-count">0/7</span>
           </div>
-          <div id="join-error" class="join-error"></div>
+          <button id="btn-name-next" class="primary-btn" type="button">Continue to Teams →</button>
+          <div id="name-error" class="join-error"></div>
+        </div>
+
+        <!-- Step 2: 4v4 Team Boxes + Ready + 5s Countdown -->
+        <div class="join-card lobby-card hidden" id="step-lobby">
+          <div class="join-header">
+            <span class="join-title">Select Your Team Slot</span>
+            <span class="join-sub" id="lobby-player-badge">Player</span>
+          </div>
+
+          <div class="lobby-teams">
+            <div class="team-col team-a-col">
+              <div class="team-col-header team-a-hdr">
+                <span>Team A (Red)</span>
+                <span id="team-a-count">0 / 4</span>
+              </div>
+              <div class="slot-list" id="slots-a"></div>
+            </div>
+
+            <div class="vs-divider">VS</div>
+
+            <div class="team-col team-b-col">
+              <div class="team-col-header team-b-hdr">
+                <span>Team B (Blue)</span>
+                <span id="team-b-count">0 / 4</span>
+              </div>
+              <div class="slot-list" id="slots-b"></div>
+            </div>
+          </div>
+
+          <div id="countdown-bar" class="countdown-bar hidden">
+            FIGHT STARTING IN <span id="countdown-num">5</span>...
+          </div>
+
+          <div class="lobby-footer">
+            <button id="btn-ready" class="ready-btn" type="button" disabled>
+              Select a box first
+            </button>
+            <div id="join-error" class="join-error"></div>
+          </div>
         </div>
       </div>
     </main>

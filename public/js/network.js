@@ -17,64 +17,154 @@ export function createNetwork() {
   setRoomLabel(roomId);
 
   const joinModal = document.getElementById('join-modal');
+  const stepName = document.getElementById('step-name');
+  const stepLobby = document.getElementById('step-lobby');
   const nameInput = document.getElementById('player-name-input');
-  const btnTeamA = document.getElementById('btn-team-a');
-  const btnTeamB = document.getElementById('btn-team-b');
+  const charCountEl = document.getElementById('name-char-count');
+  const btnNameNext = document.getElementById('btn-name-next');
+  const nameErrorEl = document.getElementById('name-error');
+  const lobbyPlayerBadge = document.getElementById('lobby-player-badge');
+  const slotsAEl = document.getElementById('slots-a');
+  const slotsBEl = document.getElementById('slots-b');
   const teamACountEl = document.getElementById('team-a-count');
   const teamBCountEl = document.getElementById('team-b-count');
+  const btnReady = document.getElementById('btn-ready');
+  const countdownBar = document.getElementById('countdown-bar');
+  const countdownNum = document.getElementById('countdown-num');
   const joinErrorEl = document.getElementById('join-error');
 
-  // Fetch initial team counts for the join modal
-  socket.emit('getLobbyInfo', { roomId });
+  let chosenName = '';
 
-  function updateLobbyCounts(counts, maxPerTeam = 4) {
-    if (!counts) return;
-    teamACountEl.textContent = `${counts.A} / ${maxPerTeam}`;
-    teamBCountEl.textContent = `${counts.B} / ${maxPerTeam}`;
-    btnTeamA.disabled = counts.A >= maxPerTeam;
-    btnTeamB.disabled = counts.B >= maxPerTeam;
-  }
+  // Step 1: 7-character name input (spaces included)
+  nameInput.addEventListener('input', () => {
+    if (nameInput.value.length > 7) {
+      nameInput.value = nameInput.value.slice(0, 7);
+    }
+    charCountEl.textContent = `${nameInput.value.length}/7`;
+    nameErrorEl.textContent = '';
+  });
 
-  function attemptJoin(team) {
-    const name = nameInput.value.trim();
-    if (!name) {
-      joinErrorEl.textContent = 'Please enter your name first.';
+  function proceedToLobby() {
+    const raw = nameInput.value;
+    if (raw.trim().length === 0) {
+      nameErrorEl.textContent = 'Please enter a name (1–7 characters).';
       nameInput.focus();
       return;
     }
-    joinErrorEl.textContent = '';
-    socket.emit('joinRoom', { roomId, name, team });
+    if (raw.length > 7) {
+      nameErrorEl.textContent = 'Name must be at most 7 characters.';
+      return;
+    }
+    chosenName = raw;
+    lobbyPlayerBadge.textContent = `Fighter: "${chosenName}"`;
+    stepName.classList.add('hidden');
+    stepLobby.classList.remove('hidden');
+    socket.emit('getLobbyInfo', { roomId });
   }
 
-  btnTeamA.addEventListener('click', () => attemptJoin('A'));
-  btnTeamB.addEventListener('click', () => attemptJoin('B'));
+  btnNameNext.addEventListener('click', proceedToLobby);
   nameInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      if (!btnTeamA.disabled) attemptJoin('A');
-      else if (!btnTeamB.disabled) attemptJoin('B');
-    }
+    if (e.key === 'Enter') proceedToLobby();
   });
   nameInput.focus();
+
+  btnReady.addEventListener('click', () => {
+    if (!state.joined) return;
+    socket.emit('toggleReady');
+  });
+
+  // Render the 4 boxes left (Team A) and 4 boxes right (Team B)
+  function renderLobbySlots(slots, teamCounts, phase, countdown) {
+    if (teamCounts) {
+      teamACountEl.textContent = `${teamCounts.A} / 4`;
+      teamBCountEl.textContent = `${teamCounts.B} / 4`;
+    }
+
+    const renderTeamColumn = (container, teamKey, teamSlots) => {
+      container.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const occupant = teamSlots?.[i] || null;
+        const box = document.createElement('div');
+        box.className = `slot-box ${teamKey === 'A' ? 'team-a-slot' : 'team-b-slot'}`;
+
+        if (occupant) {
+          box.classList.add('occupied');
+          if (occupant.id === state.myId) box.classList.add('mine');
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'slot-player-name';
+          nameSpan.textContent = occupant.name;
+
+          const badge = document.createElement('span');
+          badge.className = `ready-badge ${occupant.ready ? 'is-ready' : 'not-ready'}`;
+          badge.textContent = occupant.ready ? 'READY ✓' : 'Waiting';
+
+          box.appendChild(nameSpan);
+          box.appendChild(badge);
+        } else {
+          const emptySpan = document.createElement('span');
+          emptySpan.className = 'slot-empty-text';
+          emptySpan.textContent = `+ Join Team ${teamKey}`;
+          box.appendChild(emptySpan);
+
+          box.addEventListener('click', () => {
+            if (!chosenName) return;
+            joinErrorEl.textContent = '';
+            socket.emit('joinRoom', { roomId, name: chosenName, team: teamKey, slotIndex: i });
+          });
+        }
+        container.appendChild(box);
+      }
+    };
+
+    if (slots) {
+      renderTeamColumn(slotsAEl, 'A', slots.A);
+      renderTeamColumn(slotsBEl, 'B', slots.B);
+    }
+
+    // Update Ready button state
+    const myPlayer = state.myId && state.players[state.myId];
+    if (state.joined && myPlayer) {
+      state.myReady = !!myPlayer.ready;
+      btnReady.disabled = false;
+      btnReady.classList.toggle('is-ready', state.myReady);
+      btnReady.textContent = state.myReady ? 'READY ✓ (Click to Cancel)' : 'Click READY';
+    } else if (state.joined) {
+      btnReady.disabled = false;
+    }
+
+    // Update 5-second countdown bar
+    if (phase === 'countdown' && countdown > 0) {
+      countdownBar.classList.remove('hidden');
+      countdownNum.textContent = countdown;
+    } else {
+      countdownBar.classList.add('hidden');
+    }
+  }
 
   function syncRoomState(roomState) {
     state.players = roomState.players || {};
     state.roundOver = !!roomState.roundOver;
+    state.phase = roomState.phase || 'lobby';
     if (!state.bossMode) setFormula(roomState.formula || '=READY()');
     setRound(roomState.round || 1);
     setScores(roomState.scores);
-    if (roomState.teamCounts) updateLobbyCounts(roomState.teamCounts);
+    renderLobbySlots(roomState.slots, roomState.teamCounts, roomState.phase, roomState.countdown);
     updateHud();
   }
 
-  socket.on('lobbyUpdate', ({ roomId: rId, teamCounts, maxPerTeam }) => {
+  socket.on('lobbyUpdate', ({ roomId: rId, slots, teamCounts, phase, countdown }) => {
     if (rId === roomId) {
-      updateLobbyCounts(teamCounts, maxPerTeam);
+      renderLobbySlots(slots, teamCounts, phase, countdown);
     }
   });
 
   socket.on('teamFull', ({ team, teamCounts }) => {
-    updateLobbyCounts(teamCounts);
-    joinErrorEl.textContent = `Team ${team} is full (4/4). Choose the other team.`;
+    joinErrorEl.textContent = `Team ${team} is full (4/4). Choose another box.`;
+    if (teamCounts) {
+      teamACountEl.textContent = `${teamCounts.A} / 4`;
+      teamBCountEl.textContent = `${teamCounts.B} / 4`;
+    }
   });
 
   socket.on('init', ({ id, name, team, roomState }) => {
@@ -82,7 +172,6 @@ export function createNetwork() {
     state.myId = id;
     state.myName = name;
     state.myTeam = team;
-    joinModal.classList.add('hidden');
 
     syncRoomState(roomState);
     const p = roomState.players[id];
@@ -94,9 +183,40 @@ export function createNetwork() {
     }
     setStatus(`${name} · Team ${team} (${team === 'A' ? 'Red' : 'Blue'})`);
     updateHud();
+
+    // If joining an already active match, hide modal right away
+    if (roomState.phase === 'playing') {
+      joinModal.classList.add('hidden');
+    }
   });
 
   socket.on('roomUpdate', syncRoomState);
+
+  // Fighter Entry Animation (2.2s sprint-in from left/right edges with special emotes!)
+  socket.on('matchIntro', (roomState) => {
+    joinModal.classList.add('hidden');
+    state.introProgress = 0;
+    syncRoomState(roomState);
+    const p = roomState.players[state.myId];
+    if (p) {
+      state.me.x = p.x;
+      state.me.y = p.y;
+      state.me.vx = 0;
+      state.me.vy = 0;
+      state.me.hp = p.hp;
+      state.me.facing = p.facing;
+    }
+  });
+
+  // Live combat unlocked!
+  socket.on('matchStart', (roomState) => {
+    joinModal.classList.add('hidden');
+    syncRoomState(roomState);
+    if (!state.bossMode) {
+      showBanner('FIGHT!');
+      setTimeout(() => hideBanner(), 800);
+    }
+  });
 
   socket.on('opponentState', (oppState) => {
     if (state.players[oppState.id]) {
