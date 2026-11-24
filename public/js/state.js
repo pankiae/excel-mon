@@ -1,0 +1,29 @@
+import { WORLD_W, WORLD_H } from './config.js';
+
+export const state = {
+  myId: null,
+  mySlot: 1,
+  roundOver: false,
+  players: {},
+  webProjectiles: [],
+  hitEffects: [],
+  hoveredCell: { c: 0, r: 0 },
+  keys: {},
+  mouse: { x: WORLD_W / 2, y: WORLD_H / 2, leftDown: false },
+  me: {
+    x: 220,
+    y: 420,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    hp: 100,
+    onGround: false,
+    wallCling: 0,
+    web: null,
+    attacking: false,
+    attackTimer: 0,
+    attackCooldown: 0,
+    webShotCooldown: 0,
+    webbedUntil: 0
+  }
+};

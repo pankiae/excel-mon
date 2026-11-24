@@ -1,0 +1,71 @@
+import { COLS, ROWS, HEADER_W, HEADER_H, CELL_W, CELL_H, WORLD_W, WORLD_H } from './config.js';
+import { state } from './state.js';
+import { setCellCoord } from './hud.js';
+import { tryJump, tryAttachWeb, tryMelee, tryWebShot } from './physics.js';
+
+export function bindInput(canvas, net) {
+  function screenToWorld(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * WORLD_W,
+      y: ((clientY - rect.top) / rect.height) * WORLD_H
+    };
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    state.keys[k] = true;
+    if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      e.preventDefault();
+    }
+    if ((k === 'w' || k === 'arrowup' || k === ' ') && !state.roundOver) {
+      tryJump();
+    }
+    if (k === 'f' && !state.roundOver) {
+      tryMelee(net.emitMeleeHit);
+    }
+    if (k === 'e' && !state.roundOver) {
+      tryWebShot(net.emitFireWebShot);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    state.keys[e.key.toLowerCase()] = false;
+  });
+
+  canvas.addEventListener('mousemove', (e) => {
+    const pos = screenToWorld(e.clientX, e.clientY);
+    state.mouse.x = pos.x;
+    state.mouse.y = pos.y;
+
+    const c = Math.floor((pos.x - HEADER_W) / CELL_W);
+    const r = Math.floor((pos.y - HEADER_H) / CELL_H);
+    if (c >= 0 && c < COLS && r >= 0 && r < ROWS) {
+      state.hoveredCell = { c, r };
+      setCellCoord(`${String.fromCharCode(65 + c)}${r + 1}`);
+    }
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (state.roundOver) return;
+    const pos = screenToWorld(e.clientX, e.clientY);
+    state.mouse.x = pos.x;
+    state.mouse.y = pos.y;
+
+    if (e.button === 0) {
+      state.mouse.leftDown = true;
+      tryAttachWeb(pos.x, pos.y);
+    } else if (e.button === 2) {
+      tryMelee(net.emitMeleeHit);
+    }
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) {
+      state.mouse.leftDown = false;
+      state.me.web = null;
+    }
+  });
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+}
