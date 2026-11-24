@@ -1,7 +1,10 @@
 import { state } from './state.js';
 
-const p1HpEl = document.getElementById('p1-hp');
-const p2HpEl = document.getElementById('p2-hp');
+const myHudEl = document.getElementById('my-hud');
+const myDotEl = document.getElementById('my-dot');
+const myNameEl = document.getElementById('my-name');
+const myHpEl = document.getElementById('my-hp');
+const myHpTextEl = document.getElementById('my-hp-text');
 const p1ScoreEl = document.getElementById('p1-score');
 const p2ScoreEl = document.getElementById('p2-score');
 const roundLabelEl = document.getElementById('round-label');
@@ -12,12 +15,16 @@ const roomLabelEl = document.getElementById('room-label');
 const bannerEl = document.getElementById('banner');
 
 export function updateHud() {
-  const p1 = Object.values(state.players).find(p => p.slot === 1);
-  const p2 = Object.values(state.players).find(p => p.slot === 2);
-  const hp1 = p1 ? (p1.id === state.myId ? state.me.hp : p1.hp) : 100;
-  const hp2 = p2 ? (p2.id === state.myId ? state.me.hp : p2.hp) : 100;
-  p1HpEl.style.width = `${Math.max(0, Math.min(100, hp1))}%`;
-  p2HpEl.style.width = `${Math.max(0, Math.min(100, hp2))}%`;
+  const isP1 = state.mySlot === 1;
+  myHudEl.classList.toggle('p1', isP1);
+  myHudEl.classList.toggle('p2', !isP1);
+  myDotEl.classList.toggle('p1-dot', isP1);
+  myDotEl.classList.toggle('p2-dot', !isP1);
+  myNameEl.textContent = `You (P${state.mySlot})`;
+
+  const hp = Math.max(0, Math.min(100, Math.round(state.me.hp)));
+  myHpEl.style.width = `${hp}%`;
+  myHpTextEl.textContent = `${hp} HP`;
 }
 
 export function setScores(scores) {

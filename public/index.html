@@ -37,26 +37,22 @@
         </div>
       </div>
 
-      <!-- Integrated Compact Match HUD (looks like collaborator presence + status) -->
+      <!-- Integrated Compact Match HUD (Your HP + Match Score) -->
       <div class="header-center">
-        <div class="collab-hud p1">
+        <div class="collab-hud" id="my-hud">
           <div class="collab-top">
-            <span class="collab-dot p1-dot"></span>
-            <span class="collab-name">P1</span>
-            <span class="collab-score" id="p1-score">0</span>
+            <span><span class="collab-dot p1-dot" id="my-dot"></span> <span id="my-name">You</span></span>
+            <span id="my-hp-text">100 HP</span>
           </div>
-          <div class="hp-track"><div class="hp-fill" id="p1-hp" style="width: 100%"></div></div>
+          <div class="hp-track"><div class="hp-fill" id="my-hp" style="width: 100%"></div></div>
         </div>
 
         <div class="round-chip" id="round-label">R1</div>
 
-        <div class="collab-hud p2">
-          <div class="collab-top">
-            <span class="collab-score" id="p2-score">0</span>
-            <span class="collab-name">P2</span>
-            <span class="collab-dot p2-dot"></span>
-          </div>
-          <div class="hp-track"><div class="hp-fill" id="p2-hp" style="width: 100%"></div></div>
+        <div class="score-pill">
+          <span class="p1-score-lbl">P1: <b id="p1-score">0</b></span>
+          <span>·</span>
+          <span class="p2-score-lbl">P2: <b id="p2-score">0</b></span>
         </div>
       </div>
 
