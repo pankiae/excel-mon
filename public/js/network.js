@@ -13,16 +13,24 @@ import {
 export function createNetwork() {
   const socket = io();
   const params = new URLSearchParams(window.location.search);
-  const roomId = params.get('room') || 'Sheet1';
-  setRoomLabel(roomId);
+  let roomId = params.get('room') || '';
+  setRoomLabel(roomId || 'No Room');
 
   const joinModal = document.getElementById('join-modal');
   const stepName = document.getElementById('step-name');
+  const stepRoom = document.getElementById('step-room');
   const stepLobby = document.getElementById('step-lobby');
   const nameInput = document.getElementById('player-name-input');
   const charCountEl = document.getElementById('name-char-count');
   const btnNameNext = document.getElementById('btn-name-next');
   const nameErrorEl = document.getElementById('name-error');
+  const roomPlayerBadge = document.getElementById('room-player-badge');
+  const btnModeCreate = document.getElementById('btn-mode-create');
+  const btnModeJoin = document.getElementById('btn-mode-join');
+  const roomInputLabel = document.getElementById('room-input-label');
+  const roomNameInput = document.getElementById('room-name-input');
+  const btnRoomSubmit = document.getElementById('btn-room-submit');
+  const roomErrorEl = document.getElementById('room-error');
   const lobbyPlayerBadge = document.getElementById('lobby-player-badge');
   const slotsAEl = document.getElementById('slots-a');
   const slotsBEl = document.getElementById('slots-b');
@@ -34,6 +42,7 @@ export function createNetwork() {
   const joinErrorEl = document.getElementById('join-error');
 
   let chosenName = '';
+  let roomMode = 'create'; // 'create' | 'join'
 
   // Step 1: 7-character name input (spaces included)
   nameInput.addEventListener('input', () => {
@@ -44,7 +53,7 @@ export function createNetwork() {
     nameErrorEl.textContent = '';
   });
 
-  function proceedToLobby() {
+  function proceedToRoomChoice() {
     const raw = nameInput.value;
     if (raw.trim().length === 0) {
       nameErrorEl.textContent = 'Please enter a name (1–7 characters).';
@@ -56,17 +65,65 @@ export function createNetwork() {
       return;
     }
     chosenName = raw;
-    lobbyPlayerBadge.textContent = `Fighter: "${chosenName}"`;
+    roomPlayerBadge.textContent = `Fighter: "${chosenName}"`;
     stepName.classList.add('hidden');
-    stepLobby.classList.remove('hidden');
-    socket.emit('getLobbyInfo', { roomId });
+    stepRoom.classList.remove('hidden');
+    if (roomId) roomNameInput.value = roomId;
+    roomNameInput.focus();
   }
 
-  btnNameNext.addEventListener('click', proceedToLobby);
+  btnNameNext.addEventListener('click', proceedToRoomChoice);
   nameInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') proceedToLobby();
+    if (e.key === 'Enter') proceedToRoomChoice();
   });
   nameInput.focus();
+
+  // Step 2: Create Room or Join Room
+  function setRoomMode(mode) {
+    roomMode = mode;
+    btnModeCreate.classList.toggle('active', mode === 'create');
+    btnModeJoin.classList.toggle('active', mode === 'join');
+    roomInputLabel.textContent = mode === 'create' ? 'New Room Name' : 'Existing Room Name';
+    btnRoomSubmit.textContent = mode === 'create' ? 'Create & Enter Lobby →' : 'Join Room Lobby →';
+    roomErrorEl.textContent = '';
+    roomNameInput.focus();
+  }
+
+  btnModeCreate.addEventListener('click', () => setRoomMode('create'));
+  btnModeJoin.addEventListener('click', () => setRoomMode('join'));
+
+  function submitRoom() {
+    const name = roomNameInput.value.trim();
+    if (!name) {
+      roomErrorEl.textContent = 'Please enter a room name.';
+      roomNameInput.focus();
+      return;
+    }
+    roomErrorEl.textContent = '';
+    if (roomMode === 'create') {
+      socket.emit('createRoom', { roomId: name });
+    } else {
+      socket.emit('checkJoinRoom', { roomId: name });
+    }
+  }
+
+  btnRoomSubmit.addEventListener('click', submitRoom);
+  roomNameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitRoom();
+  });
+
+  socket.on('roomError', ({ message }) => {
+    roomErrorEl.textContent = message;
+  });
+
+  socket.on('roomReady', ({ roomId: confirmedRoom, slots, teamCounts, phase, countdown }) => {
+    roomId = confirmedRoom;
+    setRoomLabel(roomId);
+    lobbyPlayerBadge.textContent = `Room: ${roomId} · "${chosenName}"`;
+    stepRoom.classList.add('hidden');
+    stepLobby.classList.remove('hidden');
+    renderLobbySlots(slots, teamCounts, phase, countdown);
+  });
 
   btnReady.addEventListener('click', () => {
     if (!state.joined) return;

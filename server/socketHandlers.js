@@ -144,6 +144,48 @@ function registerSocketHandlers(io) {
   io.on('connection', (socket) => {
     let currentRoomId = null;
 
+    socket.on('createRoom', ({ roomId }) => {
+      const cleanRoom = String(roomId || '').trim().slice(0, 20);
+      if (!cleanRoom) {
+        socket.emit('roomError', { message: 'Please enter a room name.' });
+        return;
+      }
+      if (getRoom(cleanRoom)) {
+        socket.emit('roomError', { message: `Room "${cleanRoom}" already exists. Try Join Room instead.` });
+        return;
+      }
+      const room = getOrCreateRoom(cleanRoom);
+      socket.emit('roomReady', {
+        roomId: cleanRoom,
+        phase: room.phase,
+        countdown: room.countdown,
+        teamCounts: getTeamCounts(room),
+        slots: getTeamSlots(room),
+        maxPerTeam: MAX_PER_TEAM
+      });
+    });
+
+    socket.on('checkJoinRoom', ({ roomId }) => {
+      const cleanRoom = String(roomId || '').trim().slice(0, 20);
+      if (!cleanRoom) {
+        socket.emit('roomError', { message: 'Please enter a room name to join.' });
+        return;
+      }
+      const room = getRoom(cleanRoom);
+      if (!room) {
+        socket.emit('roomError', { message: `Room "${cleanRoom}" not found. Check the name or Create Room.` });
+        return;
+      }
+      socket.emit('roomReady', {
+        roomId: cleanRoom,
+        phase: room.phase,
+        countdown: room.countdown,
+        teamCounts: getTeamCounts(room),
+        slots: getTeamSlots(room),
+        maxPerTeam: MAX_PER_TEAM
+      });
+    });
+
     socket.on('getLobbyInfo', ({ roomId }) => {
       const cleanRoom = (roomId || 'Sheet1').trim().slice(0, 20) || 'Sheet1';
       const room = getRoom(cleanRoom);
