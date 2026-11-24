@@ -31,6 +31,8 @@ export const state = {
     attackTimer: 0,
     attackCooldown: 0,
     webShotCooldown: 0,
-    webbedUntil: 0
+    webbedUntil: 0,
+    bowPull: 0,
+    bowRelease: 0
   }
 };

@@ -185,13 +185,31 @@ export function createRenderer(canvas, viewport) {
     ctx.fill();
     ctx.stroke();
 
-    // Compact Alan Becker-style Crossbow held by the fighter (when not climbing/webbing)
+    // Compact Alan Becker-style Crossbow with pull-back & snap-release animation
     if (!isClimbing && !p.web && !p.attacking) {
+      const pull = p.bowPull || 0;
+      const release = p.bowRelease || 0;
       const aimAngle = !isOpponent
         ? Math.atan2(state.mouse.y - shoulderY, state.mouse.x - shoulderX)
         : (dir > 0 ? 0 : Math.PI);
-      const handX = shoulderX + Math.cos(aimAngle) * 10;
-      const handY = shoulderY + Math.sin(aimAngle) * 10;
+
+      // Slight recoil kick backward on release
+      const recoil = release * 4.5;
+      const handX = shoulderX + Math.cos(aimAngle) * (10 - recoil);
+      const handY = shoulderY + Math.sin(aimAngle) * (10 - recoil);
+
+      // Draw back hand pulling the bowstring when charging
+      if (pull > 0.05) {
+        const pullDist = 2 - pull * 9;
+        const stringHandX = handX + Math.cos(aimAngle) * pullDist;
+        const stringHandY = handY + Math.sin(aimAngle) * pullDist;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.moveTo(shoulderX, shoulderY);
+        ctx.lineTo(stringHandX, stringHandY);
+        ctx.stroke();
+      }
 
       ctx.save();
       ctx.translate(handX, handY);
@@ -201,26 +219,46 @@ export function createRenderer(canvas, viewport) {
       ctx.strokeStyle = '#5c4033';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(-4, 0);
-      ctx.lineTo(12, 0);
+      ctx.moveTo(-5, 0);
+      ctx.lineTo(13, 0);
       ctx.stroke();
 
-      // Curved bow prod (limbs)
+      // Curved bow limbs (flex slightly inward as string is pulled)
+      const limbFlex = pull * 2.4;
       ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.3;
       ctx.beginPath();
-      ctx.moveTo(8, -8);
-      ctx.quadraticCurveTo(13, 0, 8, 8);
+      ctx.moveTo(8 - limbFlex, -8.5 + limbFlex * 0.4);
+      ctx.quadraticCurveTo(13.5, 0, 8 - limbFlex, 8.5 - limbFlex * 0.4);
       ctx.stroke();
 
-      // Bowstring
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 1;
+      // Bowstring: pulls back into a sharp V on pull, snaps forward on release
+      const stringX = pull > 0 ? (3 - pull * 9) : (5 + release * 4);
+      ctx.strokeStyle = pull > 0.5 ? '#f59e0b' : '#94a3b8';
+      ctx.lineWidth = pull > 0.5 ? 1.5 : 1.1;
       ctx.beginPath();
-      ctx.moveTo(8, -8);
-      ctx.lineTo(1, 0);
-      ctx.lineTo(8, 8);
+      ctx.moveTo(8 - limbFlex, -8.5 + limbFlex * 0.4);
+      ctx.lineTo(stringX, 0);
+      ctx.lineTo(8 - limbFlex, 8.5 - limbFlex * 0.4);
       ctx.stroke();
+
+      // Loaded bolt resting on rail while pulling back
+      if (pull > 0.05) {
+        ctx.strokeStyle = '#3c4043';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(stringX, 0);
+        ctx.lineTo(stringX + 16, 0);
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(stringX + 20, 0);
+        ctx.lineTo(stringX + 14, -3);
+        ctx.lineTo(stringX + 14, 3);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       ctx.restore();
     }
