@@ -13,6 +13,26 @@ const cellCoordEl = document.getElementById('cell-coord');
 const statusEl = document.getElementById('status-text');
 const roomLabelEl = document.getElementById('room-label');
 const bannerEl = document.getElementById('banner');
+const headerCenterEl = document.querySelector('.header-center');
+const controlsHintEl = document.querySelector('.tb-controls-hint');
+const docTitleEl = document.querySelector('.doc-title');
+
+let savedFormula = '=READY()';
+
+export function setBossModeUI(active) {
+  if (headerCenterEl) headerCenterEl.style.visibility = active ? 'hidden' : 'visible';
+  if (controlsHintEl) controlsHintEl.style.visibility = active ? 'hidden' : 'visible';
+  if (docTitleEl) {
+    docTitleEl.textContent = active ? 'AI_Study_Plan_2026.xlsx' : 'Q4_Financial_Model.xlsx';
+  }
+  if (active) {
+    savedFormula = formulaEl.textContent;
+    formulaEl.textContent = '=SUM(K5:K16)';
+    bannerEl.classList.add('hidden');
+  } else {
+    formulaEl.textContent = savedFormula;
+  }
+}
 
 export function updateHud() {
   const isP1 = state.mySlot === 1;

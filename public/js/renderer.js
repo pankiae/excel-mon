@@ -11,6 +11,7 @@ import {
   blocks
 } from './config.js';
 import { state } from './state.js';
+import { renderStudyPlan } from './bossMode.js';
 
 export function createRenderer(canvas, viewport) {
   const ctx = canvas.getContext('2d');
@@ -304,6 +305,12 @@ export function createRenderer(canvas, viewport) {
     ctx.lineTo(HEADER_W - 4, HEADER_H - 13);
     ctx.closePath();
     ctx.fill();
+
+    // 7. Boss Mode (Esc): render AI Study Plan tables instead of avatars & projectiles
+    if (state.bossMode) {
+      renderStudyPlan(ctx);
+      return;
+    }
 
     // 7. Web projectiles
     ctx.fillStyle = '#3c4043';

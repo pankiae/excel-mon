@@ -1,6 +1,6 @@
 import { COLS, ROWS, HEADER_W, HEADER_H, CELL_W, CELL_H, WORLD_W, WORLD_H } from './config.js';
 import { state } from './state.js';
-import { setCellCoord } from './hud.js';
+import { setCellCoord, setBossModeUI } from './hud.js';
 import { tryJump, tryAttachWeb, tryMelee, tryWebShot } from './physics.js';
 
 export function bindInput(canvas, net) {
@@ -13,6 +13,13 @@ export function bindInput(canvas, net) {
   }
 
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      state.bossMode = !state.bossMode;
+      setBossModeUI(state.bossMode);
+      return;
+    }
+    if (state.bossMode) return;
+
     const k = e.key.toLowerCase();
     state.keys[k] = true;
     if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
@@ -47,7 +54,7 @@ export function bindInput(canvas, net) {
   });
 
   canvas.addEventListener('mousedown', (e) => {
-    if (state.roundOver) return;
+    if (state.roundOver || state.bossMode) return;
     const pos = screenToWorld(e.clientX, e.clientY);
     state.mouse.x = pos.x;
     state.mouse.y = pos.y;
