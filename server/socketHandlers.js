@@ -334,7 +334,7 @@ function registerSocketHandlers(io) {
 
       const dmg = 8;
       target.hp = Math.max(0, target.hp - dmg);
-      room.formula = `=SHOT("${attacker.name}", "${target.name}", -${dmg})`;
+      room.formula = `=CROSSBOW("${attacker.name}", "${target.name}", -${dmg})`;
 
       io.to(currentRoomId).emit('webbed', {
         attackerId: socket.id,
