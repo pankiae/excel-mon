@@ -50,7 +50,7 @@ export function createRenderer(canvas, viewport) {
     const absVy = Math.abs(vy);
     const speed = Math.hypot(vx, vy);
     const isMoving = speed > 20;
-    const isClimbing = isMoving && absVy > absVx;
+    const isClimbing = Boolean(p.climbing || p.wallCling) || (isMoving && absVy > absVx && absVy < 210);
 
     // Step cadence for walking vs climbing stairs/building
     const phase = isMoving ? Math.floor(performance.now() / (isClimbing ? 130 : 100)) % 2 : 0;
