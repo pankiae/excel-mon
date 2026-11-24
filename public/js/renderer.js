@@ -119,7 +119,7 @@ export function createRenderer(canvas, viewport) {
       drawLimb(hipX, hipY, hipX - 8, hipY + 6 - c * 4, hipX - 5, feetY - Math.max(0, c * 7));
       drawLimb(hipX, hipY, hipX + 8, hipY + 6 + c * 4, hipX + 5, feetY - Math.max(0, -c * 7));
     } else if (isAirborne) {
-      // Airborne jump / web-zip pose
+      // Airborne jump-up / jump-drop / web-zip pose
       ctx.beginPath();
       ctx.moveTo(hipX, hipY);
       ctx.lineTo(shoulderX, shoulderY);
@@ -129,13 +129,21 @@ export function createRenderer(canvas, viewport) {
         const ang = Math.atan2(p.web.ay - shoulderY, p.web.ax - shoulderX);
         drawLimb(shoulderX, shoulderY, shoulderX + Math.cos(ang) * 10, shoulderY + Math.sin(ang) * 10, shoulderX + Math.cos(ang) * 19, shoulderY + Math.sin(ang) * 19);
         drawLimb(shoulderX, shoulderY, shoulderX - dir * 7, shoulderY + 6, shoulderX - dir * 12, shoulderY + 12);
+        drawLimb(hipX, hipY, hipX + dir * 8, hipY + 6, hipX + dir * 3, hipY + 15);
+        drawLimb(hipX, hipY, hipX - dir * 6, hipY + 8, hipX - dir * 10, hipY + 13);
+      } else if (vy < 0) {
+        // Rising leap pose: lead arm reaching up-forward, lead knee tucked high, trail leg extended
+        drawLimb(shoulderX, shoulderY, shoulderX + dir * 8, shoulderY - 7, shoulderX + dir * 12, shoulderY - 15);
+        drawLimb(shoulderX, shoulderY, shoulderX - dir * 7, shoulderY + 2, shoulderX - dir * 11, shoulderY + 7);
+        drawLimb(hipX, hipY, hipX + dir * 10, hipY + 3, hipX + dir * 6, hipY + 12);
+        drawLimb(hipX, hipY, hipX - dir * 5, hipY + 9, hipX - dir * 10, hipY + 17);
       } else {
-        drawLimb(shoulderX, shoulderY, shoulderX + dir * 9, shoulderY - 6, shoulderX + dir * 13, shoulderY - 13);
-        drawLimb(shoulderX, shoulderY, shoulderX - dir * 9, shoulderY - 3, shoulderX - dir * 13, shoulderY - 9);
+        // Falling / diagonal jump-drop pose: arms up for balance, legs reaching down to land
+        drawLimb(shoulderX, shoulderY, shoulderX + dir * 8, shoulderY - 5, shoulderX + dir * 13, shoulderY - 11);
+        drawLimb(shoulderX, shoulderY, shoulderX - dir * 8, shoulderY - 5, shoulderX - dir * 13, shoulderY - 11);
+        drawLimb(hipX, hipY, hipX + dir * 6, hipY + 8, hipX + dir * 9, feetY);
+        drawLimb(hipX, hipY, hipX - dir * 5, hipY + 9, hipX - dir * 7, feetY - 2);
       }
-      // Tucked jump legs
-      drawLimb(hipX, hipY, hipX + dir * 8, hipY + 6, hipX + dir * 3, hipY + 15);
-      drawLimb(hipX, hipY, hipX - dir * 6, hipY + 8, hipX - dir * 10, hipY + 13);
     } else if (isMoving && absVx > 15) {
       // Fluid Alan Becker horizontal sprint / walk cycle
       const s = Math.sin(t * 16);
