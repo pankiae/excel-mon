@@ -44,39 +44,77 @@ export function createRenderer(canvas, viewport) {
       ctx.fillText('*', p.web.ax, p.web.ay);
     }
 
-    const speed = Math.hypot(p.vx || 0, p.vy || 0);
-    const step = speed > 25 ? Math.floor(performance.now() / 110) % 2 : 0;
+    const vx = p.vx || 0;
+    const vy = p.vy || 0;
+    const absVx = Math.abs(vx);
+    const absVy = Math.abs(vy);
+    const speed = Math.hypot(vx, vy);
+    const isMoving = speed > 20;
+    const isClimbing = isMoving && absVy > absVx;
 
-    // Text/formula humanoid figure
-    const head = p.facing > 0 ? '(o)' : '(o)';
-    let torso = '/|\\';
-    if (p.attacking) {
-      torso = p.facing > 0 ? '/|=>' : '<=|\\';
-    } else if (p.web) {
-      torso = '\\|/';
-    } else if (speed > 25) {
-      torso = p.facing > 0 ? '/|=' : '=|\\';
-    }
+    // Step cadence for walking vs climbing stairs/building
+    const phase = isMoving ? Math.floor(performance.now() / (isClimbing ? 130 : 100)) % 2 : 0;
 
+    // Furious symbol-style head
+    let head = p.facing > 0 ? '[>>]' : '[<<]';
+    if (!isMoving) head = '[><]';
+    if (p.attacking) head = p.facing > 0 ? '{>>}' : '{<<}';
+
+    let torso = '/#\\';
     let legs = '/ \\';
-    if (speed > 25) {
-      legs = step === 0 ? '/ |' : '| \\';
+    let offsetX = 0;
+    let offsetY = 0;
+
+    if (p.attacking) {
+      // Furious strike pose
+      torso = p.facing > 0 ? '/#==>' : '<==#\\';
+      legs = p.facing > 0 ? '/  \\' : '/  \\';
+    } else if (p.web) {
+      // Web-zipping pose
+      torso = '\\#/';
+      legs = '/ \\';
+    } else if (isClimbing) {
+      // Up/Down building & stair climbing animation (alternating hands & knees)
+      if (phase === 0) {
+        torso = '\\#|_';
+        legs = ' /|';
+        offsetX = -1.5;
+        offsetY = -1;
+      } else {
+        torso = '_|#/' ;
+        legs = '|\\ ';
+        offsetX = 1.5;
+        offsetY = 1;
+      }
+    } else if (isMoving) {
+      // Horizontal floor-walking animation
+      if (p.facing > 0) {
+        torso = phase === 0 ? '/#=' : '\\#-';
+        legs = phase === 0 ? '/ |' : '| \\';
+      } else {
+        torso = phase === 0 ? '=#\\' : '-#/';
+        legs = phase === 0 ? '| \\' : '/ |';
+      }
+      offsetY = phase === 0 ? -1 : 0;
     }
+
+    const drawX = p.x + offsetX;
+    const drawY = p.y + offsetY;
 
     ctx.fillStyle = color;
     ctx.font = 'bold 12px Consolas, "Courier New", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // Draw 3-line ASCII/formula human centered at (p.x, p.y)
-    ctx.fillText(head, p.x, p.y - 10);
-    ctx.fillText(torso, p.x, p.y);
-    ctx.fillText(legs, p.x, p.y + 10);
+    // Draw 3-line furious symbol fighter
+    ctx.fillText(head, drawX, drawY - 10);
+    ctx.fillText(torso, drawX, drawY);
+    ctx.fillText(legs, drawX, drawY + 10);
 
     // Formula-style player tag
     ctx.fillStyle = '#444444';
     ctx.font = '600 9.5px Consolas, "Courier New", monospace';
-    ctx.fillText(`=${tag}`, p.x, p.y - 22);
+    ctx.fillText(`=${tag}`, drawX, drawY - 22);
   }
 
   function render() {
