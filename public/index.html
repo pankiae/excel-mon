@@ -50,9 +50,9 @@
         <div class="round-chip" id="round-label">R1</div>
 
         <div class="score-pill">
-          <span class="p1-score-lbl">P1: <b id="p1-score">0</b></span>
+          <span class="p1-score-lbl">Team A: <b id="p1-score">0</b></span>
           <span>·</span>
-          <span class="p2-score-lbl">P2: <b id="p2-score">0</b></span>
+          <span class="p2-score-lbl">Team B: <b id="p2-score">0</b></span>
         </div>
       </div>
 
@@ -116,6 +116,36 @@
     <main id="sheet-viewport">
       <canvas id="game-canvas"></canvas>
       <div id="banner" class="hidden"></div>
+
+      <!-- Join Modal: Enter Name & Choose Team A or Team B -->
+      <div id="join-modal">
+        <div class="join-card">
+          <div class="join-header">
+            <span class="join-title">Join Sheet Match</span>
+            <span class="join-sub">4v4 · Team A vs Team B</span>
+          </div>
+          <label class="join-label" for="player-name-input">Your Name</label>
+          <input
+            id="player-name-input"
+            type="text"
+            maxlength="16"
+            placeholder="Enter your name..."
+            autocomplete="off"
+          />
+          <div class="join-label">Choose Your Team</div>
+          <div class="team-grid">
+            <button id="btn-team-a" class="team-btn team-a" type="button">
+              <span class="team-name">Team A</span>
+              <span class="team-count" id="team-a-count">0 / 4</span>
+            </button>
+            <button id="btn-team-b" class="team-btn team-b" type="button">
+              <span class="team-name">Team B</span>
+              <span class="team-count" id="team-b-count">0 / 4</span>
+            </button>
+          </div>
+          <div id="join-error" class="join-error"></div>
+        </div>
+      </div>
     </main>
 
     <!-- Authentic Bottom Sheet Tabs -->

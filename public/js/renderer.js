@@ -320,11 +320,14 @@ export function createRenderer(canvas, viewport) {
       ctx.fill();
     }
 
-    // 8. Players
+    // 8. Players (Team A = Red, Team B = Blue; overhead HP bar for all enemies)
     for (const p of Object.values(players)) {
-      const isOpponent = p.id !== myId;
-      const playerState = isOpponent ? p : me;
-      drawSpiderFighter(playerState, p.slot === 1 ? '#d93025' : '#1a73e8', `P${p.slot}`, isOpponent);
+      const isMe = p.id === myId;
+      const playerState = isMe ? me : p;
+      if ((playerState.hp ?? 100) <= 0) continue; // Hide eliminated players until next round
+      const isEnemy = p.team !== state.myTeam;
+      const color = p.team === 'A' ? '#d93025' : '#1a73e8';
+      drawSpiderFighter(playerState, color, p.name || `Team ${p.team}`, isEnemy);
     }
 
     // 9. Floating hit text

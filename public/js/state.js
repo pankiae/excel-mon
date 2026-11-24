@@ -1,8 +1,10 @@
 import { WORLD_W, WORLD_H } from './config.js';
 
 export const state = {
+  joined: false,
   myId: null,
-  mySlot: 1,
+  myTeam: 'A',
+  myName: '',
   roundOver: false,
   bossMode: false,
   players: {},
@@ -13,12 +15,13 @@ export const state = {
   mouse: { x: WORLD_W / 2, y: WORLD_H / 2, leftDown: false },
   me: {
     x: 220,
-    y: 420,
+    y: 390,
     vx: 0,
     vy: 0,
     facing: 1,
     hp: 100,
     onGround: false,
+    climbing: false,
     wallCling: 0,
     web: null,
     attacking: false,
