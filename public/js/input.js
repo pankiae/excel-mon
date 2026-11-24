@@ -1,7 +1,7 @@
 import { COLS, ROWS, HEADER_W, HEADER_H, CELL_W, CELL_H, WORLD_W, WORLD_H } from './config.js';
 import { state } from './state.js';
 import { setCellCoord } from './hud.js';
-import { tryJump, tryAttachWeb, tryMelee, tryWebShot } from './physics.js';
+import { tryAttachWeb, tryMelee, tryWebShot } from './physics.js';
 
 export function bindInput(canvas, net) {
   function screenToWorld(clientX, clientY) {
@@ -17,9 +17,6 @@ export function bindInput(canvas, net) {
     state.keys[k] = true;
     if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
       e.preventDefault();
-    }
-    if ((k === 'w' || k === 'arrowup' || k === ' ') && !state.roundOver) {
-      tryJump();
     }
     if (k === 'f' && !state.roundOver) {
       tryMelee(net.emitMeleeHit);
