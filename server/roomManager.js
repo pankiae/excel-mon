@@ -15,10 +15,11 @@ const ENTRY_EMOTES = [
 // Rooms map: roomId -> room object
 const rooms = new Map();
 
-function getOrCreateRoom(roomId) {
+function getOrCreateRoom(roomId, hostId = null) {
   if (!rooms.has(roomId)) {
     rooms.set(roomId, {
       id: roomId,
+      hostId,
       players: {},
       scores: { A: 0, B: 0 },
       round: 1,
@@ -120,9 +121,19 @@ function createPlayer(socketId, name, team, slotIndex) {
   };
 }
 
+function canStartMatch(room) {
+  if (!room || room.phase !== 'lobby') return false;
+  const players = Object.values(room.players);
+  const teamA = players.filter(p => p.team === 'A');
+  const teamB = players.filter(p => p.team === 'B');
+  return players.length >= 2 && teamA.length >= 1 && teamB.length >= 1 && players.every(p => p.ready);
+}
+
 function getPublicRoomState(room) {
   return {
     players: room.players,
+    hostId: room.hostId,
+    canStart: canStartMatch(room),
     scores: room.scores,
     round: room.round,
     roundOver: room.roundOver,
@@ -163,6 +174,7 @@ module.exports = {
   findAvailableSlot,
   getSpawnForTeam,
   createPlayer,
+  canStartMatch,
   getPublicRoomState,
   resetPlayersForNextRound
 };

@@ -37,6 +37,8 @@ export function createNetwork() {
   const teamACountEl = document.getElementById('team-a-count');
   const teamBCountEl = document.getElementById('team-b-count');
   const btnReady = document.getElementById('btn-ready');
+  const btnStartMatch = document.getElementById('btn-start-match');
+  const hostHintEl = document.getElementById('host-hint');
   const countdownBar = document.getElementById('countdown-bar');
   const countdownNum = document.getElementById('countdown-num');
   const joinErrorEl = document.getElementById('join-error');
@@ -116,13 +118,13 @@ export function createNetwork() {
     roomErrorEl.textContent = message;
   });
 
-  socket.on('roomReady', ({ roomId: confirmedRoom, slots, teamCounts, phase, countdown }) => {
+  socket.on('roomReady', ({ roomId: confirmedRoom, hostId, canStart, slots, teamCounts, phase, countdown }) => {
     roomId = confirmedRoom;
     setRoomLabel(roomId);
     lobbyPlayerBadge.textContent = `Room: ${roomId} · "${chosenName}"`;
     stepRoom.classList.add('hidden');
     stepLobby.classList.remove('hidden');
-    renderLobbySlots(slots, teamCounts, phase, countdown);
+    renderLobbySlots(slots, teamCounts, phase, countdown, hostId, canStart);
   });
 
   btnReady.addEventListener('click', () => {
@@ -130,8 +132,12 @@ export function createNetwork() {
     socket.emit('toggleReady');
   });
 
+  btnStartMatch.addEventListener('click', () => {
+    socket.emit('startMatch');
+  });
+
   // Render the 4 boxes left (Team A) and 4 boxes right (Team B)
-  function renderLobbySlots(slots, teamCounts, phase, countdown) {
+  function renderLobbySlots(slots, teamCounts, phase, countdown, hostId, canStart) {
     if (teamCounts) {
       teamACountEl.textContent = `${teamCounts.A} / 4`;
       teamBCountEl.textContent = `${teamCounts.B} / 4`;
@@ -150,7 +156,7 @@ export function createNetwork() {
 
           const nameSpan = document.createElement('span');
           nameSpan.className = 'slot-player-name';
-          nameSpan.textContent = occupant.name;
+          nameSpan.textContent = occupant.id === hostId ? `👑 ${occupant.name}` : occupant.name;
 
           const badge = document.createElement('span');
           badge.className = `ready-badge ${occupant.ready ? 'is-ready' : 'not-ready'}`;
@@ -185,9 +191,25 @@ export function createNetwork() {
       state.myReady = !!myPlayer.ready;
       btnReady.disabled = false;
       btnReady.classList.toggle('is-ready', state.myReady);
-      btnReady.textContent = state.myReady ? 'READY ✓ (Click to Cancel)' : 'Click READY';
+      btnReady.textContent = state.myReady ? 'READY ✓ (Cancel)' : 'Click READY';
     } else if (state.joined) {
       btnReady.disabled = false;
+    }
+
+    // Only the room creator (host) sees the Start Match button
+    const isHost = Boolean(hostId && hostId === socket.id);
+    if (isHost) {
+      btnStartMatch.classList.remove('hidden');
+      btnStartMatch.disabled = !canStart;
+      btnStartMatch.textContent = canStart ? 'Start Match →' : 'Waiting for Ready...';
+      hostHintEl.textContent = canStart
+        ? 'Everyone is ready! Click Start Match to begin.'
+        : 'You are the room host. All players must be Ready (1+ per team).';
+    } else {
+      btnStartMatch.classList.add('hidden');
+      hostHintEl.textContent = canStart
+        ? 'Everyone is ready! Waiting for the room host to start...'
+        : '';
     }
 
     // Update 5-second countdown bar
@@ -206,13 +228,20 @@ export function createNetwork() {
     if (!state.bossMode) setFormula(roomState.formula || '=READY()');
     setRound(roomState.round || 1);
     setScores(roomState.scores);
-    renderLobbySlots(roomState.slots, roomState.teamCounts, roomState.phase, roomState.countdown);
+    renderLobbySlots(
+      roomState.slots,
+      roomState.teamCounts,
+      roomState.phase,
+      roomState.countdown,
+      roomState.hostId,
+      roomState.canStart
+    );
     updateHud();
   }
 
-  socket.on('lobbyUpdate', ({ roomId: rId, slots, teamCounts, phase, countdown }) => {
+  socket.on('lobbyUpdate', ({ roomId: rId, hostId, canStart, slots, teamCounts, phase, countdown }) => {
     if (rId === roomId) {
-      renderLobbySlots(slots, teamCounts, phase, countdown);
+      renderLobbySlots(slots, teamCounts, phase, countdown, hostId, canStart);
     }
   });
 
