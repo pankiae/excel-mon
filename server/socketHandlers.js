@@ -1,31 +1,123 @@
 const {
-  MAX_HP,
   MAX_PER_TEAM,
   getOrCreateRoom,
   getRoom,
   deleteRoom,
+  getTeamSlots,
   getTeamCounts,
+  findAvailableSlot,
+  getSpawnForTeam,
   createPlayer,
   getPublicRoomState,
   resetPlayersForNextRound
 } = require('./roomManager');
 
+function broadcastLobby(io, roomId) {
+  const room = getRoom(roomId);
+  io.emit('lobbyUpdate', {
+    roomId,
+    phase: room ? room.phase : 'lobby',
+    countdown: room ? room.countdown : 0,
+    teamCounts: room ? getTeamCounts(room) : { A: 0, B: 0 },
+    slots: room ? getTeamSlots(room) : { A: [null, null, null, null], B: [null, null, null, null] },
+    maxPerTeam: MAX_PER_TEAM
+  });
+}
+
+function cancelCountdown(io, room) {
+  if (room.countdownTimer) {
+    clearInterval(room.countdownTimer);
+    room.countdownTimer = null;
+  }
+  if (room.phase === 'countdown') {
+    room.phase = 'lobby';
+    room.countdown = 0;
+    broadcastLobby(io, room.id);
+  }
+}
+
+function checkAllReadyAndStart(io, room) {
+  if (room.phase !== 'lobby' && room.phase !== 'countdown') return;
+
+  const players = Object.values(room.players);
+  const teamA = players.filter(p => p.team === 'A');
+  const teamB = players.filter(p => p.team === 'B');
+  const allReady = players.length >= 2 && teamA.length >= 1 && teamB.length >= 1 && players.every(p => p.ready);
+
+  if (!allReady) {
+    cancelCountdown(io, room);
+    return;
+  }
+
+  if (room.phase === 'countdown') return;
+
+  room.phase = 'countdown';
+  room.countdown = 5;
+  room.formula = '=COUNTDOWN(5)';
+  broadcastLobby(io, room.id);
+
+  room.countdownTimer = setInterval(() => {
+    if (!getRoom(room.id)) {
+      clearInterval(room.countdownTimer);
+      return;
+    }
+
+    room.countdown -= 1;
+    if (room.countdown > 0) {
+      room.formula = `=COUNTDOWN(${room.countdown})`;
+      broadcastLobby(io, room.id);
+    } else {
+      clearInterval(room.countdownTimer);
+      room.countdownTimer = null;
+      startMatchIntro(io, room);
+    }
+  }, 1000);
+}
+
+function startMatchIntro(io, room) {
+  room.phase = 'intro';
+  room.formula = '=ENTRY("FIGHTERS ENTERING ARENA...")';
+
+  // Reset everyone to their spawns before entry animation
+  for (const p of Object.values(room.players)) {
+    const spawn = getSpawnForTeam(p.team, p.slotIndex);
+    p.x = spawn.x;
+    p.y = spawn.y;
+    p.vx = 0;
+    p.vy = 0;
+    p.facing = spawn.facing;
+    p.hp = 100;
+    p.web = null;
+  }
+
+  io.to(room.id).emit('matchIntro', getPublicRoomState(room));
+  broadcastLobby(io, room.id);
+
+  // After 2.2s dramatic fighter entry, unlock live combat
+  setTimeout(() => {
+    if (!getRoom(room.id)) return;
+    room.phase = 'playing';
+    room.formula = `=FIGHT(TeamA, TeamB) // Round ${room.round}`;
+    io.to(room.id).emit('matchStart', getPublicRoomState(room));
+    broadcastLobby(io, room.id);
+  }, 2200);
+}
+
 function checkTeamElimination(io, room) {
-  if (room.roundOver) return;
+  if (room.roundOver || room.phase !== 'playing') return;
   const players = Object.values(room.players);
   const teamA = players.filter(p => p.team === 'A');
   const teamB = players.filter(p => p.team === 'B');
 
-  // Only end round when both teams have at least 1 player
   if (teamA.length === 0 || teamB.length === 0) return;
 
   const aliveA = teamA.some(p => p.hp > 0);
   const aliveB = teamB.some(p => p.hp > 0);
 
   if (!aliveA) {
-    finishRound(io, room, 'B', '=KO("Team B WINS ROUND " & ' + room.round + ')');
+    finishRound(io, room, 'B', `=KO("Team B WINS ROUND ${room.round}")`);
   } else if (!aliveB) {
-    finishRound(io, room, 'A', '=KO("Team A WINS ROUND " & ' + room.round + ')');
+    finishRound(io, room, 'A', `=KO("Team A WINS ROUND ${room.round}")`);
   }
 }
 
@@ -57,55 +149,71 @@ function registerSocketHandlers(io) {
       const room = getRoom(cleanRoom);
       socket.emit('lobbyUpdate', {
         roomId: cleanRoom,
+        phase: room ? room.phase : 'lobby',
+        countdown: room ? room.countdown : 0,
         teamCounts: room ? getTeamCounts(room) : { A: 0, B: 0 },
+        slots: room ? getTeamSlots(room) : { A: [null, null, null, null], B: [null, null, null, null] },
         maxPerTeam: MAX_PER_TEAM
       });
     });
 
-    socket.on('joinRoom', ({ roomId, name, team }) => {
+    socket.on('joinRoom', ({ roomId, name, team, slotIndex }) => {
       const cleanRoom = (roomId || 'Sheet1').trim().slice(0, 20) || 'Sheet1';
-      const cleanName = (name || 'Player').trim().slice(0, 16) || 'Player';
+      const cleanName = String(name || 'Player').slice(0, 7);
       const cleanTeam = team === 'B' ? 'B' : 'A';
 
       const room = getOrCreateRoom(cleanRoom);
-      const counts = getTeamCounts(room);
 
-      if (counts[cleanTeam] >= MAX_PER_TEAM) {
-        socket.emit('teamFull', { team: cleanTeam, teamCounts: counts });
+      // If switching teams/slots while already in lobby, remove old slot first
+      if (room.players[socket.id]) {
+        delete room.players[socket.id];
+      }
+
+      const assignedSlot = findAvailableSlot(room, cleanTeam, slotIndex);
+      if (assignedSlot === -1) {
+        socket.emit('teamFull', { team: cleanTeam, teamCounts: getTeamCounts(room) });
         return;
       }
 
       currentRoomId = cleanRoom;
       socket.join(cleanRoom);
 
-      room.players[socket.id] = createPlayer(socket.id, cleanName, cleanTeam, counts[cleanTeam]);
+      room.players[socket.id] = createPlayer(socket.id, cleanName, cleanTeam, assignedSlot);
 
-      const updatedCounts = getTeamCounts(room);
-      room.formula = updatedCounts.A > 0 && updatedCounts.B > 0
-        ? `=FIGHT(TeamA[${updatedCounts.A}], TeamB[${updatedCounts.B}]) // Round ${room.round}`
-        : `=JOINED("${cleanName}", "Team ${cleanTeam}")`;
+      // Joining during countdown resets countdown so new player can ready up
+      if (room.phase === 'countdown') {
+        cancelCountdown(io, room);
+      }
 
       const roomState = getPublicRoomState(room);
       socket.emit('init', {
         id: socket.id,
         name: cleanName,
         team: cleanTeam,
+        slotIndex: assignedSlot,
         roomId: cleanRoom,
         roomState
       });
 
       io.to(cleanRoom).emit('roomUpdate', roomState);
-      io.emit('lobbyUpdate', {
-        roomId: cleanRoom,
-        teamCounts: updatedCounts,
-        maxPerTeam: MAX_PER_TEAM
-      });
+      broadcastLobby(io, cleanRoom);
+    });
+
+    socket.on('toggleReady', () => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      const p = room && room.players[socket.id];
+      if (!p || (room.phase !== 'lobby' && room.phase !== 'countdown')) return;
+
+      p.ready = !p.ready;
+      io.to(currentRoomId).emit('roomUpdate', getPublicRoomState(room));
+      broadcastLobby(io, currentRoomId);
+      checkAllReadyAndStart(io, room);
     });
 
     socket.on('playerState', (state) => {
       const room = currentRoomId && getRoom(currentRoomId);
       const p = room && room.players[socket.id];
-      if (!p || p.hp <= 0) return;
+      if (!p || p.hp <= 0 || room.phase !== 'playing') return;
 
       Object.assign(p, {
         x: state.x,
@@ -133,12 +241,12 @@ function registerSocketHandlers(io) {
 
     socket.on('meleeHit', ({ targetId, damage, kx, ky, isSwingKick }) => {
       const room = currentRoomId && getRoom(currentRoomId);
-      if (!room || room.roundOver) return;
+      if (!room || room.roundOver || room.phase !== 'playing') return;
 
       const attacker = room.players[socket.id];
       const target = room.players[targetId];
       if (!attacker || !target || attacker.hp <= 0 || target.hp <= 0) return;
-      if (attacker.team === target.team) return; // No friendly fire
+      if (attacker.team === target.team) return;
 
       const dmg = Math.min(25, Math.max(5, Math.round(damage)));
       target.hp = Math.max(0, target.hp - dmg);
@@ -164,18 +272,18 @@ function registerSocketHandlers(io) {
     socket.on('fireWebShot', (proj) => {
       const room = currentRoomId && getRoom(currentRoomId);
       const p = room && room.players[socket.id];
-      if (!p || p.hp <= 0) return;
+      if (!p || p.hp <= 0 || room.phase !== 'playing') return;
       socket.to(currentRoomId).emit('opponentWebShot', { ownerId: socket.id, team: p.team, ...proj });
     });
 
     socket.on('webShotHit', ({ targetId }) => {
       const room = currentRoomId && getRoom(currentRoomId);
-      if (!room || room.roundOver) return;
+      if (!room || room.roundOver || room.phase !== 'playing') return;
 
       const attacker = room.players[socket.id];
       const target = room.players[targetId];
       if (!attacker || !target || attacker.hp <= 0 || target.hp <= 0) return;
-      if (attacker.team === target.team) return; // No friendly fire
+      if (attacker.team === target.team) return;
 
       const dmg = 8;
       target.hp = Math.max(0, target.hp - dmg);
@@ -204,20 +312,14 @@ function registerSocketHandlers(io) {
 
       if (Object.keys(room.players).length === 0) {
         deleteRoom(currentRoomId);
-        io.emit('lobbyUpdate', {
-          roomId: currentRoomId,
-          teamCounts: { A: 0, B: 0 },
-          maxPerTeam: MAX_PER_TEAM
-        });
+        broadcastLobby(io, currentRoomId);
       } else {
         room.formula = `=LEFT("${left ? left.name : 'Player'}")`;
-        const roomState = getPublicRoomState(room);
-        io.to(currentRoomId).emit('roomUpdate', roomState);
-        io.emit('lobbyUpdate', {
-          roomId: currentRoomId,
-          teamCounts: roomState.teamCounts,
-          maxPerTeam: MAX_PER_TEAM
-        });
+        if (room.phase === 'countdown') {
+          checkAllReadyAndStart(io, room);
+        }
+        io.to(currentRoomId).emit('roomUpdate', getPublicRoomState(room));
+        broadcastLobby(io, currentRoomId);
         checkTeamElimination(io, room);
       }
     });

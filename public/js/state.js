@@ -5,6 +5,9 @@ export const state = {
   myId: null,
   myTeam: 'A',
   myName: '',
+  myReady: false,
+  phase: 'lobby', // 'lobby' | 'countdown' | 'intro' | 'playing'
+  introProgress: 0,
   roundOver: false,
   bossMode: false,
   players: {},

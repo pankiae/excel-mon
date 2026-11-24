@@ -20,7 +20,7 @@ export function bindInput(canvas, net) {
       }
       return;
     }
-    if (state.bossMode || !state.joined) return;
+    if (state.bossMode || !state.joined || state.phase !== 'playing') return;
 
     const k = e.key.toLowerCase();
     state.keys[k] = true;
@@ -56,7 +56,7 @@ export function bindInput(canvas, net) {
   });
 
   canvas.addEventListener('mousedown', (e) => {
-    if (state.roundOver || state.bossMode || !state.joined) return;
+    if (state.roundOver || state.bossMode || !state.joined || state.phase !== 'playing') return;
     const pos = screenToWorld(e.clientX, e.clientY);
     state.mouse.x = pos.x;
     state.mouse.y = pos.y;
