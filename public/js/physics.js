@@ -101,6 +101,32 @@ export function tryWebShot(emitFireWebShot) {
   emitFireWebShot(proj);
 }
 
+// Special ability: automatically fires 4 arrows at once in a spread when Power reaches 40/40
+export function fireQuadSpecial(emitFireWebShot) {
+  const { me, mouse, webProjectiles, hitEffects } = state;
+  if (!state.joined || me.hp <= 0 || state.phase !== 'playing') return;
+
+  const baseAngle = Math.atan2(mouse.y - me.y, mouse.x - me.x);
+  const offsets = [-0.15, -0.05, 0.05, 0.15];
+  const speed = 1300;
+  me.bowRelease = 1;
+
+  for (const offset of offsets) {
+    const angle = baseAngle + offset;
+    const proj = {
+      x: me.x + Math.cos(angle) * 20,
+      y: me.y + Math.sin(angle) * 20,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1.0
+    };
+    webProjectiles.push({ ...proj, fromMe: true });
+    emitFireWebShot(proj);
+  }
+
+  hitEffects.push({ x: me.x, y: me.y - 16, text: '⚡ QUAD SHOT!', life: 0.9, color: '#d97706' });
+}
+
 export function updatePhysics(dt, net) {
   if (state.phase === 'intro') {
     state.introProgress = Math.min(1, state.introProgress + dt / 1.8);

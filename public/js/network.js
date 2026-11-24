@@ -1,4 +1,5 @@
 import { state } from './state.js';
+import { fireQuadSpecial } from './physics.js';
 import {
   updateHud,
   setScores,
@@ -290,6 +291,7 @@ export function createNetwork() {
       state.me.vx = 0;
       state.me.vy = 0;
       state.me.hp = p.hp;
+      state.me.power = 0;
       state.me.facing = p.facing;
     }
   });
@@ -310,7 +312,16 @@ export function createNetwork() {
     }
   });
 
-  socket.on('hitApplied', ({ targetId, damage, kx, ky, targetHp, formula }) => {
+  function gainPowerOnHit() {
+    state.me.power = Math.min(40, (state.me.power || 0) + 10);
+    if (state.me.power >= 40) {
+      state.me.power = 0;
+      fireQuadSpecial((proj) => socket.emit('fireWebShot', proj));
+    }
+    updateHud();
+  }
+
+  socket.on('hitApplied', ({ attackerId, targetId, damage, kx, ky, targetHp, formula }) => {
     if (!state.bossMode) setFormula(formula);
     if (state.players[targetId]) state.players[targetId].hp = targetHp;
     if (targetId === state.myId) {
@@ -318,6 +329,9 @@ export function createNetwork() {
       state.me.vx += kx;
       state.me.vy += ky;
       state.me.web = null;
+    }
+    if (attackerId === state.myId) {
+      gainPowerOnHit();
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
     if (t) {
@@ -330,13 +344,16 @@ export function createNetwork() {
     state.webProjectiles.push({ ...proj, fromMe: false });
   });
 
-  socket.on('webbed', ({ targetId, damage, targetHp, durationMs, formula }) => {
+  socket.on('webbed', ({ attackerId, targetId, damage, targetHp, durationMs, formula }) => {
     if (!state.bossMode) setFormula(formula);
     if (state.players[targetId]) state.players[targetId].hp = targetHp;
     if (targetId === state.myId) {
       state.me.hp = targetHp;
       state.me.webbedUntil = performance.now() + durationMs;
       state.me.vx *= 0.3;
+    }
+    if (attackerId === state.myId) {
+      gainPowerOnHit();
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
     if (t) {
@@ -377,6 +394,7 @@ export function createNetwork() {
       state.me.vx = 0;
       state.me.vy = 0;
       state.me.hp = p.hp;
+      state.me.power = 0;
       state.me.facing = p.facing;
       state.me.web = null;
       state.me.webbedUntil = 0;

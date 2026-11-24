@@ -23,6 +23,7 @@ export const state = {
     vy: 0,
     facing: 1,
     hp: 100,
+    power: 0,
     onGround: false,
     climbing: false,
     wallCling: 0,
