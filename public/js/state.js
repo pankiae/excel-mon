@@ -4,6 +4,7 @@ export const state = {
   myId: null,
   mySlot: 1,
   roundOver: false,
+  bossMode: false,
   players: {},
   webProjectiles: [],
   hitEffects: [],
