@@ -8,6 +8,7 @@ const {
   findAvailableSlot,
   getSpawnForTeam,
   createPlayer,
+  canStartMatch,
   getPublicRoomState,
   resetPlayersForNextRound
 } = require('./roomManager');
@@ -16,6 +17,8 @@ function broadcastLobby(io, roomId) {
   const room = getRoom(roomId);
   io.emit('lobbyUpdate', {
     roomId,
+    hostId: room ? room.hostId : null,
+    canStart: room ? canStartMatch(room) : false,
     phase: room ? room.phase : 'lobby',
     countdown: room ? room.countdown : 0,
     teamCounts: room ? getTeamCounts(room) : { A: 0, B: 0 },
@@ -36,20 +39,8 @@ function cancelCountdown(io, room) {
   }
 }
 
-function checkAllReadyAndStart(io, room) {
-  if (room.phase !== 'lobby' && room.phase !== 'countdown') return;
-
-  const players = Object.values(room.players);
-  const teamA = players.filter(p => p.team === 'A');
-  const teamB = players.filter(p => p.team === 'B');
-  const allReady = players.length >= 2 && teamA.length >= 1 && teamB.length >= 1 && players.every(p => p.ready);
-
-  if (!allReady) {
-    cancelCountdown(io, room);
-    return;
-  }
-
-  if (room.phase === 'countdown') return;
+function startCountdown(io, room) {
+  if (!canStartMatch(room)) return;
 
   room.phase = 'countdown';
   room.countdown = 5;
@@ -154,9 +145,11 @@ function registerSocketHandlers(io) {
         socket.emit('roomError', { message: `Room "${cleanRoom}" already exists. Try Join Room instead.` });
         return;
       }
-      const room = getOrCreateRoom(cleanRoom);
+      const room = getOrCreateRoom(cleanRoom, socket.id);
       socket.emit('roomReady', {
         roomId: cleanRoom,
+        hostId: room.hostId,
+        canStart: canStartMatch(room),
         phase: room.phase,
         countdown: room.countdown,
         teamCounts: getTeamCounts(room),
@@ -178,6 +171,8 @@ function registerSocketHandlers(io) {
       }
       socket.emit('roomReady', {
         roomId: cleanRoom,
+        hostId: room.hostId,
+        canStart: canStartMatch(room),
         phase: room.phase,
         countdown: room.countdown,
         teamCounts: getTeamCounts(room),
@@ -247,9 +242,19 @@ function registerSocketHandlers(io) {
       if (!p || (room.phase !== 'lobby' && room.phase !== 'countdown')) return;
 
       p.ready = !p.ready;
+      if (!p.ready && room.phase === 'countdown') {
+        cancelCountdown(io, room);
+      }
       io.to(currentRoomId).emit('roomUpdate', getPublicRoomState(room));
       broadcastLobby(io, currentRoomId);
-      checkAllReadyAndStart(io, room);
+    });
+
+    socket.on('startMatch', () => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room) return;
+      if (room.hostId !== socket.id) return; // Only the room creator can start
+      if (!canStartMatch(room)) return;      // Only after everyone is ready
+      startCountdown(io, room);
     });
 
     socket.on('playerState', (state) => {
@@ -356,9 +361,13 @@ function registerSocketHandlers(io) {
         deleteRoom(currentRoomId);
         broadcastLobby(io, currentRoomId);
       } else {
+        // Transfer host if the room creator left
+        if (room.hostId === socket.id) {
+          room.hostId = Object.keys(room.players)[0];
+        }
         room.formula = `=LEFT("${left ? left.name : 'Player'}")`;
-        if (room.phase === 'countdown') {
-          checkAllReadyAndStart(io, room);
+        if (room.phase === 'countdown' && !canStartMatch(room)) {
+          cancelCountdown(io, room);
         }
         io.to(currentRoomId).emit('roomUpdate', getPublicRoomState(room));
         broadcastLobby(io, currentRoomId);

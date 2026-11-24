@@ -573,22 +573,32 @@ html, body {
 .lobby-footer {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
-.ready-btn {
-  width: 100%;
+.lobby-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ready-btn,
+.start-btn {
+  flex: 1;
   padding: 10px 14px;
   border: none;
   border-radius: 6px;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.ready-btn {
   background: #107c41;
   color: #ffffff;
 }
 
-.ready-btn:disabled {
+.ready-btn:disabled,
+.start-btn:disabled {
   background: #cbd5e1;
   color: #64748b;
   cursor: not-allowed;
@@ -597,6 +607,26 @@ html, body {
 .ready-btn.is-ready {
   background: #f59e0b;
   color: #ffffff;
+}
+
+.start-btn {
+  background: #1a73e8;
+  color: #ffffff;
+}
+
+.start-btn:hover:not(:disabled) {
+  background: #1558b0;
+}
+
+.start-btn.hidden {
+  display: none;
+}
+
+.host-hint {
+  font-size: 11.5px;
+  color: #475569;
+  text-align: center;
+  min-height: 15px;
 }
 
 .join-header {
