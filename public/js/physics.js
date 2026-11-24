@@ -83,6 +83,7 @@ export function tryWebShot(emitFireWebShot) {
   // Strictly one active bullet at a time per player
   if (me.webShotCooldown > 0 || webProjectiles.some(p => p.fromMe)) return;
   me.webShotCooldown = 0.25;
+  me.bowRelease = 1;
 
   const angle = Math.atan2(mouse.y - me.y, mouse.x - me.x);
   const speed = 1250;
@@ -115,6 +116,16 @@ export function updatePhysics(dt, net) {
   }
   if (me.attackCooldown > 0) me.attackCooldown -= dt;
   if (me.webShotCooldown > 0) me.webShotCooldown -= dt;
+
+  // Crossbow pull-back charge (while holding Left-Click) & snap-release decay
+  if (state.mouse.leftDown && !me.web && !me.climbing) {
+    me.bowPull = Math.min(1, me.bowPull + dt * 4.5);
+  } else {
+    me.bowPull = Math.max(0, me.bowPull - dt * 8);
+  }
+  if (me.bowRelease > 0) {
+    me.bowRelease = Math.max(0, me.bowRelease - dt * 6.5);
+  }
 
   const moveLeft = keys['a'] || keys['arrowleft'];
   const moveRight = keys['d'] || keys['arrowright'];
@@ -258,7 +269,9 @@ export function updatePhysics(dt, net) {
       facing: me.facing,
       web: me.web,
       wallCling: me.climbing ? 1 : 0,
-      attacking: me.attacking
+      attacking: me.attacking,
+      bowPull: me.bowPull,
+      bowRelease: me.bowRelease
     });
   }
 }

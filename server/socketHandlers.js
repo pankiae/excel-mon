@@ -270,7 +270,9 @@ function registerSocketHandlers(io) {
         facing: state.facing,
         web: state.web,
         wallCling: state.wallCling,
-        attacking: state.attacking
+        attacking: state.attacking,
+        bowPull: state.bowPull || 0,
+        bowRelease: state.bowRelease || 0
       });
 
       socket.to(currentRoomId).emit('opponentState', {
@@ -282,7 +284,9 @@ function registerSocketHandlers(io) {
         facing: p.facing,
         web: p.web,
         wallCling: p.wallCling,
-        attacking: p.attacking
+        attacking: p.attacking,
+        bowPull: p.bowPull,
+        bowRelease: p.bowRelease
       });
     });
 
