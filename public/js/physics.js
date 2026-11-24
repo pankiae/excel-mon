@@ -134,8 +134,11 @@ export function updatePhysics(dt, net) {
   }
 
   const prevFeetY = me.y + PLAYER_HALF_H;
+  const movingHoriz = moveLeft || moveRight;
+  const isDiagonalUp = climbUp && movingHoriz;
+  const isDiagonalDown = climbDown && movingHoriz;
 
-  // Vertical movement: Web-Zip > Climbing stairs/building (W/S) > Gravity settling on cell base
+  // Vertical movement: Web-Zip > Diagonal Jump-Up/Drop > Straight Vertical Climb > Gravity
   if (me.web) {
     me.climbing = false;
     me.onGround = false;
@@ -148,8 +151,24 @@ export function updatePhysics(dt, net) {
     } else {
       me.web = null;
     }
+  } else if (isDiagonalUp) {
+    // Real diagonal jump-climb: launch in a snappy parabolic arc whenever grounded
+    me.climbing = false;
+    if (me.onGround) {
+      me.vy = JUMP_SPEED * 0.92;
+      me.onGround = false;
+    }
+    me.vy += GRAVITY * dt;
+  } else if (isDiagonalDown) {
+    // Real diagonal jump-drop: hop off the cell base and fall with gravity
+    me.climbing = false;
+    if (me.onGround) {
+      me.vy = 110;
+      me.onGround = false;
+    }
+    me.vy += GRAVITY * dt;
   } else if (climbUp || climbDown) {
-    // Climbing up/down between cells like stairs/building
+    // Straight up/down: climb cells like stairs/building
     me.climbing = true;
     me.onGround = false;
     me.vy = climbUp ? -CLIMB_SPEED * speedMult : CLIMB_SPEED * speedMult;
@@ -162,11 +181,11 @@ export function updatePhysics(dt, net) {
   me.x += me.vx * dt;
   me.y += me.vy * dt;
 
-  // Settle onto the nearest cell base (row bottom gridline) when falling & not climbing/webbing
+  // Settle onto the nearest cell base (row bottom gridline) when falling & not climbing/webbing/dropping
   const newFeetY = me.y + PLAYER_HALF_H;
   me.onGround = false;
 
-  if (!me.climbing && !me.web && me.vy >= 0) {
+  if (!me.climbing && !me.web && !isDiagonalDown && me.vy >= 0) {
     // Check if feet crossed any row's bottom gridline
     const prevRow = Math.floor((prevFeetY - HEADER_H - 0.5) / CELL_H);
     const nextRow = Math.floor((newFeetY - HEADER_H) / CELL_H);
