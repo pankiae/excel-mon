@@ -25,53 +25,58 @@ export function createRenderer(canvas, viewport) {
   }
 
   function drawSpiderFighter(p, color, tag) {
+    // Formula-style web tether
     if (p.web) {
-      ctx.strokeStyle = '#5f6368';
-      ctx.lineWidth = 2;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
+      ctx.moveTo(p.x, p.y - 4);
       ctx.lineTo(p.web.ax, p.web.ay);
       ctx.stroke();
+      ctx.restore();
 
-      ctx.fillStyle = '#1a73e8';
-      ctx.beginPath();
-      ctx.arc(p.web.ax, p.web.ay, 3.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.font = 'bold 10px Consolas, "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('*', p.web.ax, p.web.ay);
+    }
+
+    const speed = Math.hypot(p.vx || 0, p.vy || 0);
+    const step = speed > 25 ? Math.floor(performance.now() / 110) % 2 : 0;
+
+    // Text/formula humanoid figure
+    const head = p.facing > 0 ? '(o)' : '(o)';
+    let torso = '/|\\';
+    if (p.attacking) {
+      torso = p.facing > 0 ? '/|=>' : '<=|\\';
+    } else if (p.web) {
+      torso = '\\|/';
+    } else if (speed > 25) {
+      torso = p.facing > 0 ? '/|=' : '=|\\';
+    }
+
+    let legs = '/ \\';
+    if (speed > 25) {
+      legs = step === 0 ? '/ |' : '| \\';
     }
 
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, PLAYER_R, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#202124';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-
-    const eyeOffsetX = p.facing * 4.5;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.ellipse(p.x + eyeOffsetX - 3, p.y - 2.5, 3.8, 2.3, -0.3, 0, Math.PI * 2);
-    ctx.ellipse(p.x + eyeOffsetX + 3.5, p.y - 2.5, 3.8, 2.3, 0.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (p.attacking) {
-      ctx.strokeStyle = '#f9ab00';
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.arc(
-        p.x + p.facing * 12,
-        p.y,
-        23,
-        p.facing > 0 ? -0.9 : Math.PI - 0.9,
-        p.facing > 0 ? 0.9 : Math.PI + 0.9
-      );
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = '#202124';
-    ctx.font = 'bold 10px Arial, sans-serif';
+    ctx.font = 'bold 12px Consolas, "Courier New", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(tag, p.x, p.y - PLAYER_R - 7);
+    ctx.textBaseline = 'middle';
+
+    // Draw 3-line ASCII/formula human centered at (p.x, p.y)
+    ctx.fillText(head, p.x, p.y - 10);
+    ctx.fillText(torso, p.x, p.y);
+    ctx.fillText(legs, p.x, p.y + 10);
+
+    // Formula-style player tag
+    ctx.fillStyle = '#444444';
+    ctx.font = '600 9.5px Consolas, "Courier New", monospace';
+    ctx.fillText(`=${tag}`, p.x, p.y - 22);
   }
 
   function render() {
