@@ -79,7 +79,7 @@ export function tryMelee(emitMeleeHit) {
 export function tryWebShot(emitFireWebShot) {
   const { me, mouse, webProjectiles } = state;
   if (me.webShotCooldown > 0) return;
-  me.webShotCooldown = 1.1;
+  me.webShotCooldown = 0.15;
 
   const angle = Math.atan2(mouse.y - me.y, mouse.x - me.x);
   const speed = 720;
@@ -107,6 +107,11 @@ export function updatePhysics(dt, net) {
   }
   if (me.attackCooldown > 0) me.attackCooldown -= dt;
   if (me.webShotCooldown > 0) me.webShotCooldown -= dt;
+
+  // Continuous rapid-fire while holding E
+  if (keys['e']) {
+    tryWebShot(net.emitFireWebShot);
+  }
 
   const moveLeft = keys['a'] || keys['arrowleft'];
   const moveRight = keys['d'] || keys['arrowright'];
