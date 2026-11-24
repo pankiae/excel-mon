@@ -146,6 +146,21 @@ html, body {
 .p1 .hp-fill { background: #d93025; }
 .p2 .hp-fill { background: #1a73e8; }
 
+.score-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #3c4043;
+  background: #edf2fa;
+  padding: 4px 10px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.p1-score-lbl b { color: #d93025; }
+.p2-score-lbl b { color: #1a73e8; }
+
 .round-chip {
   background: #edf2fa;
   border: 1px solid #d3e3fd;
