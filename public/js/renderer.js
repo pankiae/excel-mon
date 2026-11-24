@@ -25,96 +25,165 @@ export function createRenderer(canvas, viewport) {
   }
 
   function drawSpiderFighter(p, color, tag) {
-    // Formula-style web tether
-    if (p.web) {
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 3]);
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y - 4);
-      ctx.lineTo(p.web.ax, p.web.ay);
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.fillStyle = color;
-      ctx.font = 'bold 10px Consolas, "Courier New", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('*', p.web.ax, p.web.ay);
-    }
-
     const vx = p.vx || 0;
     const vy = p.vy || 0;
     const absVx = Math.abs(vx);
     const absVy = Math.abs(vy);
     const speed = Math.hypot(vx, vy);
-    const isMoving = speed > 20;
-    const isClimbing = Boolean(p.climbing || p.wallCling) || (isMoving && absVy > absVx && absVy < 210);
+    const dir = p.facing >= 0 ? 1 : -1;
+    const isMoving = speed > 18;
+    const isClimbing = Boolean(p.climbing || p.wallCling);
+    const isAirborne = !isClimbing && absVy > 25;
+    const t = performance.now() / 1000;
 
-    // Step cadence for walking vs climbing stairs/building
-    const phase = isMoving ? Math.floor(performance.now() / (isClimbing ? 130 : 100)) % 2 : 0;
-
-    // Furious symbol-style head
-    let head = p.facing > 0 ? '[>>]' : '[<<]';
-    if (!isMoving) head = '[><]';
-    if (p.attacking) head = p.facing > 0 ? '{>>}' : '{<<}';
-
-    let torso = '/#\\';
-    let legs = '/ \\';
-    let offsetX = 0;
-    let offsetY = 0;
-
-    if (p.attacking) {
-      // Furious strike pose
-      torso = p.facing > 0 ? '/#==>' : '<==#\\';
-      legs = p.facing > 0 ? '/  \\' : '/  \\';
-    } else if (p.web) {
-      // Web-zipping pose
-      torso = '\\#/';
-      legs = '/ \\';
-    } else if (isClimbing) {
-      // Up/Down building & stair climbing animation (alternating hands & knees)
-      if (phase === 0) {
-        torso = '\\#|_';
-        legs = ' /|';
-        offsetX = -1.5;
-        offsetY = -1;
-      } else {
-        torso = '_|#/' ;
-        legs = '|\\ ';
-        offsetX = 1.5;
-        offsetY = 1;
-      }
-    } else if (isMoving) {
-      // Horizontal floor-walking animation
-      if (p.facing > 0) {
-        torso = phase === 0 ? '/#=' : '\\#-';
-        legs = phase === 0 ? '/ |' : '| \\';
-      } else {
-        torso = phase === 0 ? '=#\\' : '-#/';
-        legs = phase === 0 ? '| \\' : '/ |';
-      }
-      offsetY = phase === 0 ? -1 : 0;
+    // Web tether (drawn from hand)
+    if (p.web) {
+      ctx.save();
+      ctx.strokeStyle = '#5f6368';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(p.x + dir * 6, p.y - 4);
+      ctx.lineTo(p.web.ax, p.web.ay);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(p.web.ax, p.web.ay, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
-    const drawX = p.x + offsetX;
-    const drawY = p.y + offsetY;
+    // Alan Becker stick figure proportions (feet sit at p.y + 14 on the cell base)
+    const feetY = p.y + 14;
+    const hipY = p.y + 3;
+    const shoulderY = p.y - 6;
+    const headR = 4.6;
 
+    // Dynamic lean into horizontal velocity
+    const lean = isClimbing ? 0 : Math.max(-5, Math.min(5, vx * 0.014));
+    const hipX = p.x;
+    const shoulderX = p.x + lean;
+    const headX = shoulderX + lean * 0.35;
+    const headY = shoulderY - headR - 1.5;
+
+    ctx.save();
+    ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.font = 'bold 12px Consolas, "Courier New", monospace';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const drawLimb = (x1, y1, mx, my, x2, y2) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    };
+
+    if (p.attacking) {
+      // Alan Becker martial-arts flying punch / kick with motion arc
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(shoulderX + dir * 2, shoulderY);
+      ctx.stroke();
+
+      // Punching arm extended forward + back balance arm
+      drawLimb(shoulderX + dir * 2, shoulderY, shoulderX + dir * 9, shoulderY - 1, shoulderX + dir * 16, shoulderY - 2);
+      drawLimb(shoulderX + dir * 2, shoulderY, shoulderX - dir * 5, shoulderY + 3, shoulderX - dir * 9, shoulderY + 1);
+
+      // Dynamic martial-arts stance legs
+      drawLimb(hipX, hipY, hipX + dir * 6, hipY + 5, hipX + dir * 10, feetY);
+      drawLimb(hipX, hipY, hipX - dir * 5, hipY + 6, hipX - dir * 9, feetY);
+
+      // Crisp impact motion smear
+      ctx.strokeStyle = '#f9ab00';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(shoulderX + dir * 10, shoulderY - 1, 9, dir > 0 ? -0.9 : Math.PI - 0.9, dir > 0 ? 0.9 : Math.PI + 0.9);
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.6;
+    } else if (isClimbing) {
+      // Building / stair climbing animation (alternating reaching arms & stepping knees)
+      const c = Math.sin(t * 14);
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(shoulderX, shoulderY);
+      ctx.stroke();
+
+      // Left & right arms reaching up alternately
+      drawLimb(shoulderX, shoulderY, shoulderX - 6, shoulderY - 2 + c * 3, shoulderX - 5, shoulderY - 8 + c * 4);
+      drawLimb(shoulderX, shoulderY, shoulderX + 6, shoulderY - 2 - c * 3, shoulderX + 5, shoulderY - 8 - c * 4);
+
+      // Left & right legs stepping up/down alternately
+      drawLimb(hipX, hipY, hipX - 5, hipY + 4 - c * 3, hipX - 3, feetY - Math.max(0, c * 5));
+      drawLimb(hipX, hipY, hipX + 5, hipY + 4 + c * 3, hipX + 3, feetY - Math.max(0, -c * 5));
+    } else if (isAirborne) {
+      // Airborne jump / web-zip pose
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(shoulderX, shoulderY);
+      ctx.stroke();
+
+      if (p.web) {
+        const ang = Math.atan2(p.web.ay - shoulderY, p.web.ax - shoulderX);
+        drawLimb(shoulderX, shoulderY, shoulderX + Math.cos(ang) * 7, shoulderY + Math.sin(ang) * 7, shoulderX + Math.cos(ang) * 13, shoulderY + Math.sin(ang) * 13);
+        drawLimb(shoulderX, shoulderY, shoulderX - dir * 5, shoulderY + 4, shoulderX - dir * 8, shoulderY + 8);
+      } else {
+        drawLimb(shoulderX, shoulderY, shoulderX + dir * 6, shoulderY - 4, shoulderX + dir * 9, shoulderY - 9);
+        drawLimb(shoulderX, shoulderY, shoulderX - dir * 6, shoulderY - 2, shoulderX - dir * 9, shoulderY - 6);
+      }
+      // Tucked jump legs
+      drawLimb(hipX, hipY, hipX + dir * 5, hipY + 4, hipX + dir * 2, hipY + 10);
+      drawLimb(hipX, hipY, hipX - dir * 4, hipY + 5, hipX - dir * 7, hipY + 9);
+    } else if (isMoving && absVx > 15) {
+      // Fluid Alan Becker horizontal sprint / walk cycle
+      const s = Math.sin(t * 16);
+      const bob = Math.abs(Math.cos(t * 16)) * -1.8;
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY + bob);
+      ctx.lineTo(shoulderX, shoulderY + bob);
+      ctx.stroke();
+
+      // Pumping arms
+      drawLimb(shoulderX, shoulderY + bob, shoulderX + s * 6, shoulderY + 4 + bob, shoulderX + s * 9 + dir * 2, shoulderY + 2 + bob);
+      drawLimb(shoulderX, shoulderY + bob, shoulderX - s * 6, shoulderY + 4 + bob, shoulderX - s * 9 + dir * 2, shoulderY + 2 + bob);
+
+      // Striding legs (feet plant cleanly at feetY)
+      drawLimb(hipX, hipY + bob, hipX + s * 6 + dir * 2, hipY + 6 + bob, hipX + s * 9, feetY);
+      drawLimb(hipX, hipY + bob, hipX - s * 6 + dir * 2, hipY + 6 + bob, hipX - s * 9, feetY);
+    } else {
+      // Ready fighting idle stance (subtle breathing)
+      const breathe = Math.sin(t * 4) * 0.7;
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(shoulderX, shoulderY + breathe);
+      ctx.stroke();
+
+      // Guarded fighter arms
+      drawLimb(shoulderX, shoulderY + breathe, shoulderX + dir * 5, shoulderY + 4 + breathe, shoulderX + dir * 8, shoulderY + 1 + breathe);
+      drawLimb(shoulderX, shoulderY + breathe, shoulderX - dir * 4, shoulderY + 4 + breathe, shoulderX - dir * 2, shoulderY + 2 + breathe);
+
+      // Planted feet on the cell base
+      drawLimb(hipX, hipY, hipX + 4, hipY + 6, hipX + 5, feetY);
+      drawLimb(hipX, hipY, hipX - 4, hipY + 6, hipX - 5, feetY);
+    }
+
+    // Iconic Alan Becker hollow-ring head (The Second Coming / Chosen One style)
+    ctx.beginPath();
+    ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle player label above head
+    ctx.fillStyle = '#444444';
+    ctx.font = '600 9px Consolas, "Courier New", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.fillText(tag, headX, headY - 9);
 
-    // Draw 3-line furious symbol fighter
-    ctx.fillText(head, drawX, drawY - 10);
-    ctx.fillText(torso, drawX, drawY);
-    ctx.fillText(legs, drawX, drawY + 10);
-
-    // Formula-style player tag
-    ctx.fillStyle = '#444444';
-    ctx.font = '600 9.5px Consolas, "Courier New", monospace';
-    ctx.fillText(`=${tag}`, drawX, drawY - 22);
+    ctx.restore();
   }
 
   function render() {
