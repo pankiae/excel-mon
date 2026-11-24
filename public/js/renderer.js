@@ -185,6 +185,46 @@ export function createRenderer(canvas, viewport) {
     ctx.fill();
     ctx.stroke();
 
+    // Compact Alan Becker-style Crossbow held by the fighter (when not climbing/webbing)
+    if (!isClimbing && !p.web && !p.attacking) {
+      const aimAngle = !isOpponent
+        ? Math.atan2(state.mouse.y - shoulderY, state.mouse.x - shoulderX)
+        : (dir > 0 ? 0 : Math.PI);
+      const handX = shoulderX + Math.cos(aimAngle) * 10;
+      const handY = shoulderY + Math.sin(aimAngle) * 10;
+
+      ctx.save();
+      ctx.translate(handX, handY);
+      ctx.rotate(aimAngle);
+
+      // Crossbow stock
+      ctx.strokeStyle = '#5c4033';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(12, 0);
+      ctx.stroke();
+
+      // Curved bow prod (limbs)
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(8, -8);
+      ctx.quadraticCurveTo(13, 0, 8, 8);
+      ctx.stroke();
+
+      // Bowstring
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(8, -8);
+      ctx.lineTo(1, 0);
+      ctx.lineTo(8, 8);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
     // Overhead floating health bar for the opponent (travels with them)
     if (isOpponent) {
       const hpPct = Math.max(0, Math.min(1, (p.hp ?? 100) / 100));
@@ -312,12 +352,44 @@ export function createRenderer(canvas, viewport) {
       return;
     }
 
-    // 7. Web projectiles
-    ctx.fillStyle = '#3c4043';
+    // 7. Crossbow bolts (arrows) in flight
     for (const p of webProjectiles) {
+      const ang = Math.atan2(p.vy, p.vx);
+      const boltColor = p.team === 'B' ? '#1a73e8' : p.team === 'A' ? '#d93025' : (state.myTeam === 'A' ? '#d93025' : '#1a73e8');
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(ang);
+
+      // Shaft
+      ctx.strokeStyle = '#3c4043';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+      ctx.moveTo(-12, 0);
+      ctx.lineTo(8, 0);
+      ctx.stroke();
+
+      // Sharp arrowhead
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.moveTo(13, 0);
+      ctx.lineTo(6, -3.5);
+      ctx.lineTo(6, 3.5);
+      ctx.closePath();
       ctx.fill();
+
+      // Fletching feathers (team-colored)
+      ctx.strokeStyle = boltColor;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-9, 0);
+      ctx.lineTo(-14, -3.5);
+      ctx.moveTo(-9, 0);
+      ctx.lineTo(-14, 3.5);
+      ctx.stroke();
+
+      ctx.restore();
     }
 
     // 8. Players (Team A = Red, Team B = Blue; overhead HP bar for all enemies)
