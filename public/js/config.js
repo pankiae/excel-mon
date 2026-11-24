@@ -9,11 +9,14 @@ export const CELL_H = 21;
 export const WORLD_W = HEADER_W + COLS * CELL_W; // 1318
 export const WORLD_H = HEADER_H + ROWS * CELL_H; // 610
 
-// Physics constants (zero gravity — free 2D movement across the sheet)
-export const GRAVITY = 0;
-export const MOVE_ACCEL = 2400;
-export const MAX_MOVE_SPEED = 340;
+// Alan Becker-inspired snappy gravity & cell-base physics
+export const GRAVITY = 1450;
+export const MOVE_ACCEL = 2500;
+export const MAX_MOVE_SPEED = 320;
+export const JUMP_SPEED = -420;
+export const CLIMB_SPEED = 185;
 export const PLAYER_R = 12;
+export const PLAYER_HALF_H = 14; // Distance from center to feet so feet rest directly on cell base
 
-// No pre-placed blocks — clean default sheet
+// Clean default sheet (every row's bottom gridline acts as a cell base)
 export const blocks = [];

@@ -1,18 +1,36 @@
 import {
   HEADER_W,
   HEADER_H,
+  CELL_H,
+  ROWS,
   WORLD_W,
   WORLD_H,
+  GRAVITY,
   MOVE_ACCEL,
   MAX_MOVE_SPEED,
+  JUMP_SPEED,
+  CLIMB_SPEED,
   PLAYER_R,
-  blocks
+  PLAYER_HALF_H
 } from './config.js';
 import { state } from './state.js';
 
+export function tryJump() {
+  const { me } = state;
+  if (me.web) {
+    me.web = null;
+    me.vy = Math.min(me.vy, -320);
+    return;
+  }
+  if (me.onGround || me.climbing) {
+    me.vy = JUMP_SPEED;
+    me.onGround = false;
+    me.climbing = false;
+  }
+}
+
 export function tryAttachWeb(tx, ty) {
   const { me } = state;
-  // Allow anchoring web onto any cell inside the sheet
   if (tx < HEADER_W || tx > WORLD_W || ty < HEADER_H || ty > WORLD_H) return;
 
   const distToPlayer = Math.hypot(tx - me.x, ty - me.y);
@@ -22,6 +40,8 @@ export function tryAttachWeb(tx, ty) {
       ay: ty,
       len: Math.max(30, distToPlayer)
     };
+    me.onGround = false;
+    me.climbing = false;
   }
 }
 
@@ -42,16 +62,15 @@ export function tryMelee(emitMeleeHit) {
 
   if (dist < 64) {
     const speed = Math.hypot(me.vx, me.vy);
-    const isSwingKick = Boolean(me.web) || speed > 300;
+    const isSwingKick = Boolean(me.web) || speed > 280;
     const damage = isSwingKick ? 18 : 11;
-    const angle = Math.atan2(dy, dx);
-    const knock = isSwingKick ? 440 : 260;
+    const dir = dx >= 0 ? 1 : -1;
 
     emitMeleeHit({
       targetId: opp.id,
       damage,
-      kx: Math.cos(angle) * knock,
-      ky: Math.sin(angle) * knock,
+      kx: dir * (isSwingKick ? 420 : 250),
+      ky: isSwingKick ? -280 : -180,
       isSwingKick
     });
   }
@@ -89,56 +108,72 @@ export function updatePhysics(dt, net) {
   if (me.attackCooldown > 0) me.attackCooldown -= dt;
   if (me.webShotCooldown > 0) me.webShotCooldown -= dt;
 
-  // Free 4-directional movement (zero gravity)
-  let ax = 0;
-  let ay = 0;
-  if (keys['a'] || keys['arrowleft']) {
-    ax -= 1;
+  const moveLeft = keys['a'] || keys['arrowleft'];
+  const moveRight = keys['d'] || keys['arrowright'];
+  const climbUp = keys['w'] || keys['arrowup'];
+  const climbDown = keys['s'] || keys['arrowdown'];
+
+  // Horizontal movement
+  if (moveLeft) {
+    me.vx -= MOVE_ACCEL * speedMult * dt;
     me.facing = -1;
-  }
-  if (keys['d'] || keys['arrowright']) {
-    ax += 1;
+  } else if (moveRight) {
+    me.vx += MOVE_ACCEL * speedMult * dt;
     me.facing = 1;
-  }
-  if (keys['w'] || keys['arrowup']) ay -= 1;
-  if (keys['s'] || keys['arrowdown']) ay += 1;
-
-  if (ax !== 0 || ay !== 0) {
-    const len = Math.hypot(ax, ay);
-    me.vx += (ax / len) * MOVE_ACCEL * speedMult * dt;
-    me.vy += (ay / len) * MOVE_ACCEL * speedMult * dt;
-  } else {
-    // Smooth damping when no movement keys are pressed
-    const drag = Math.pow(0.0008, dt);
-    me.vx *= drag;
-    me.vy *= drag;
+  } else if (me.onGround || me.climbing) {
+    me.vx *= Math.pow(0.0005, dt);
   }
 
-  // Pull toward web anchor if holding web
+  if (!me.web) {
+    me.vx = Math.max(-MAX_MOVE_SPEED * speedMult, Math.min(MAX_MOVE_SPEED * speedMult, me.vx));
+  }
+
+  const prevFeetY = me.y + PLAYER_HALF_H;
+
+  // Vertical movement: Web-Zip > Climbing stairs/building (W/S) > Gravity settling on cell base
   if (me.web) {
+    me.climbing = false;
+    me.onGround = false;
     const dx = me.web.ax - me.x;
     const dy = me.web.ay - me.y;
     const dist = Math.hypot(dx, dy);
     if (dist > 18) {
-      me.vx += (dx / dist) * 1600 * dt;
-      me.vy += (dy / dist) * 1600 * dt;
+      me.vx += (dx / dist) * 1650 * dt;
+      me.vy += (dy / dist) * 1650 * dt;
     } else {
       me.web = null;
     }
+  } else if (climbUp || climbDown) {
+    // Climbing up/down between cells like stairs/building
+    me.climbing = true;
+    me.onGround = false;
+    me.vy = climbUp ? -CLIMB_SPEED * speedMult : CLIMB_SPEED * speedMult;
   } else {
-    // Clamp normal movement speed
-    const speed = Math.hypot(me.vx, me.vy);
-    const maxSpd = MAX_MOVE_SPEED * speedMult;
-    if (speed > maxSpd) {
-      me.vx = (me.vx / speed) * maxSpd;
-      me.vy = (me.vy / speed) * maxSpd;
-    }
+    // Real gravity settles the character cleanly onto the cell base below
+    me.climbing = false;
+    me.vy += GRAVITY * dt;
   }
 
   me.x += me.vx * dt;
   me.y += me.vy * dt;
 
-  // Keep inside all 4 sheet boundaries
+  // Settle onto the nearest cell base (row bottom gridline) when falling & not climbing/webbing
+  const newFeetY = me.y + PLAYER_HALF_H;
+  me.onGround = false;
+
+  if (!me.climbing && !me.web && me.vy >= 0) {
+    // Check if feet crossed any row's bottom gridline
+    const prevRow = Math.floor((prevFeetY - HEADER_H - 0.5) / CELL_H);
+    const nextRow = Math.floor((newFeetY - HEADER_H) / CELL_H);
+    if (nextRow > prevRow && nextRow >= 1 && nextRow <= ROWS) {
+      const floorY = HEADER_H + nextRow * CELL_H;
+      me.y = floorY - PLAYER_HALF_H;
+      me.vy = 0;
+      me.onGround = true;
+    }
+  }
+
+  // Keep inside all 4 sheet boundaries (bottom edge is row 28's base)
   if (me.x < HEADER_W + PLAYER_R) {
     me.x = HEADER_W + PLAYER_R;
     me.vx = 0;
@@ -147,13 +182,14 @@ export function updatePhysics(dt, net) {
     me.x = WORLD_W - PLAYER_R;
     me.vx = 0;
   }
-  if (me.y < HEADER_H + PLAYER_R) {
-    me.y = HEADER_H + PLAYER_R;
-    me.vy = 0;
+  if (me.y < HEADER_H + PLAYER_HALF_H) {
+    me.y = HEADER_H + PLAYER_HALF_H;
+    if (me.vy < 0) me.vy = 0;
   }
-  if (me.y > WORLD_H - PLAYER_R) {
-    me.y = WORLD_H - PLAYER_R;
+  if (me.y > WORLD_H - PLAYER_HALF_H) {
+    me.y = WORLD_H - PLAYER_HALF_H;
     me.vy = 0;
+    me.onGround = true;
   }
 
   // Projectiles
@@ -165,15 +201,6 @@ export function updatePhysics(dt, net) {
     p.life -= dt;
 
     let remove = p.life <= 0 || p.x < HEADER_W || p.x > WORLD_W || p.y < HEADER_H || p.y > WORLD_H;
-
-    if (!remove) {
-      for (const b of blocks) {
-        if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) {
-          remove = true;
-          break;
-        }
-      }
-    }
 
     if (!remove && p.fromMe && opp) {
       if (Math.hypot(p.x - opp.x, p.y - opp.y) < PLAYER_R + 8) {
@@ -200,7 +227,7 @@ export function updatePhysics(dt, net) {
       vy: me.vy,
       facing: me.facing,
       web: me.web,
-      wallCling: 0,
+      wallCling: me.climbing ? 1 : 0,
       attacking: me.attacking
     });
   }
