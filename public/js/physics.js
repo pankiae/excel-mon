@@ -78,17 +78,18 @@ export function tryMelee(emitMeleeHit) {
 
 export function tryWebShot(emitFireWebShot) {
   const { me, mouse, webProjectiles } = state;
-  if (me.webShotCooldown > 0) return;
-  me.webShotCooldown = 0.15;
+  // Strictly one active bullet at a time per player
+  if (me.webShotCooldown > 0 || webProjectiles.some(p => p.fromMe)) return;
+  me.webShotCooldown = 0.25;
 
   const angle = Math.atan2(mouse.y - me.y, mouse.x - me.x);
-  const speed = 720;
+  const speed = 1250;
   const proj = {
     x: me.x + Math.cos(angle) * 20,
     y: me.y + Math.sin(angle) * 20,
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
-    life: 1.2
+    life: 1.0
   };
   webProjectiles.push({ ...proj, fromMe: true });
   emitFireWebShot(proj);
@@ -107,11 +108,6 @@ export function updatePhysics(dt, net) {
   }
   if (me.attackCooldown > 0) me.attackCooldown -= dt;
   if (me.webShotCooldown > 0) me.webShotCooldown -= dt;
-
-  // Continuous rapid-fire while holding Left-Click (or E)
-  if (state.mouse.leftDown || keys['e']) {
-    tryWebShot(net.emitFireWebShot);
-  }
 
   const moveLeft = keys['a'] || keys['arrowleft'];
   const moveRight = keys['d'] || keys['arrowright'];
