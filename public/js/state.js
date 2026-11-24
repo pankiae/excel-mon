@@ -33,6 +33,7 @@ export const state = {
     webShotCooldown: 0,
     webbedUntil: 0,
     bowPull: 0,
-    bowRelease: 0
+    bowRelease: 0,
+    reloadProgress: 1
   }
 };
