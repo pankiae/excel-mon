@@ -5,6 +5,8 @@ const myDotEl = document.getElementById('my-dot');
 const myNameEl = document.getElementById('my-name');
 const myHpEl = document.getElementById('my-hp');
 const myHpTextEl = document.getElementById('my-hp-text');
+const myPowerEl = document.getElementById('my-power');
+const myPowerTextEl = document.getElementById('my-power-text');
 const p1ScoreEl = document.getElementById('p1-score');
 const p2ScoreEl = document.getElementById('p2-score');
 const roundLabelEl = document.getElementById('round-label');
@@ -45,6 +47,10 @@ export function updateHud() {
   const hp = Math.max(0, Math.min(100, Math.round(state.me.hp)));
   myHpEl.style.width = `${hp}%`;
   myHpTextEl.textContent = hp > 0 ? `${hp} HP` : 'KO';
+
+  const power = Math.max(0, Math.min(40, Math.round(state.me.power || 0)));
+  if (myPowerEl) myPowerEl.style.width = `${(power / 40) * 100}%`;
+  if (myPowerTextEl) myPowerTextEl.textContent = `${power}/40`;
 }
 
 export function setScores(scores) {
