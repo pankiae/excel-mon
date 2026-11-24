@@ -1,7 +1,9 @@
 const {
+  MAX_HP,
   MAX_PER_TEAM,
   getOrCreateRoom,
   getRoom,
+  getAllRooms,
   deleteRoom,
   getTeamSlots,
   getTeamCounts,
@@ -132,6 +134,31 @@ function finishRound(io, room, winnerTeam, formulaText) {
 }
 
 function registerSocketHandlers(io) {
+  // Out-of-combat auto-healing loop: +8 HP/sec (same rate as crossbow damage) after 3s without being hit
+  const HEAL_DELAY_MS = 3000;
+  const HEAL_PER_SEC = 8;
+
+  setInterval(() => {
+    const now = Date.now();
+    for (const room of getAllRooms()) {
+      if (room.phase !== 'playing' || room.roundOver) continue;
+      for (const p of Object.values(room.players)) {
+        if (p.hp > 0 && p.hp < MAX_HP && now - (p.lastHitAt || 0) >= HEAL_DELAY_MS) {
+          const prevHp = p.hp;
+          p.hp = Math.min(MAX_HP, p.hp + HEAL_PER_SEC);
+          const amount = p.hp - prevHp;
+          if (amount > 0) {
+            io.to(room.id).emit('healed', {
+              targetId: p.id,
+              amount,
+              targetHp: p.hp
+            });
+          }
+        }
+      }
+    }
+  }, 1000);
+
   io.on('connection', (socket) => {
     let currentRoomId = null;
 
@@ -303,6 +330,7 @@ function registerSocketHandlers(io) {
 
       const dmg = Math.min(25, Math.max(5, Math.round(damage)));
       target.hp = Math.max(0, target.hp - dmg);
+      target.lastHitAt = Date.now();
 
       const fnName = isSwingKick ? 'SWING_KICK' : 'PUNCH';
       room.formula = `=${fnName}("${attacker.name}", "${target.name}", -${dmg})`;
@@ -340,6 +368,7 @@ function registerSocketHandlers(io) {
 
       const dmg = 8;
       target.hp = Math.max(0, target.hp - dmg);
+      target.lastHitAt = Date.now();
       room.formula = `=CROSSBOW("${attacker.name}", "${target.name}", -${dmg})`;
 
       io.to(currentRoomId).emit('webbed', {

@@ -114,6 +114,7 @@ function createPlayer(socketId, name, team, slotIndex) {
     vy: 0,
     facing: spawn.facing,
     hp: MAX_HP,
+    lastHitAt: 0,
     web: null,
     wallCling: 0,
     attacking: false,
@@ -158,9 +159,14 @@ function resetPlayersForNextRound(room) {
     p.vy = 0;
     p.facing = spawn.facing;
     p.hp = MAX_HP;
+    p.lastHitAt = 0;
     p.web = null;
     p.attacking = false;
   }
+}
+
+function getAllRooms() {
+  return rooms.values();
 }
 
 module.exports = {
@@ -168,6 +174,7 @@ module.exports = {
   MAX_PER_TEAM,
   getOrCreateRoom,
   getRoom,
+  getAllRooms,
   deleteRoom,
   getTeamSlots,
   getTeamCounts,
