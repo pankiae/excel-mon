@@ -345,6 +345,18 @@ export function createNetwork() {
     updateHud();
   });
 
+  socket.on('healed', ({ targetId, amount, targetHp }) => {
+    if (state.players[targetId]) state.players[targetId].hp = targetHp;
+    if (targetId === state.myId) {
+      state.me.hp = targetHp;
+    }
+    const t = targetId === state.myId ? state.me : state.players[targetId];
+    if (t) {
+      state.hitEffects.push({ x: t.x, y: t.y, text: `+${amount}`, life: 0.7, color: '#16a34a' });
+    }
+    updateHud();
+  });
+
   socket.on('roundEnd', ({ winnerTeam, scores, formula }) => {
     state.roundOver = true;
     if (!state.bossMode) {
