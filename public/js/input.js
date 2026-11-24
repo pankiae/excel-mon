@@ -53,16 +53,19 @@ export function bindInput(canvas, net) {
     state.mouse.y = pos.y;
 
     if (e.button === 0) {
+      // Left-Click: Fire cannon (supports continuous hold)
       state.mouse.leftDown = true;
-      tryAttachWeb(pos.x, pos.y);
+      tryWebShot(net.emitFireWebShot);
     } else if (e.button === 2) {
-      tryMelee(net.emitMeleeHit);
+      // Right-Click: Shoot web tether / web-zip
+      tryAttachWeb(pos.x, pos.y);
     }
   });
 
   window.addEventListener('mouseup', (e) => {
     if (e.button === 0) {
       state.mouse.leftDown = false;
+    } else if (e.button === 2) {
       state.me.web = null;
     }
   });
