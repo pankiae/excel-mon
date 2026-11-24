@@ -14,8 +14,10 @@ export function bindInput(canvas, net) {
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      state.bossMode = !state.bossMode;
-      setBossModeUI(state.bossMode);
+      if (!state.bossMode) {
+        state.bossMode = true;
+        setBossModeUI(true);
+      }
       return;
     }
     if (state.bossMode) return;
@@ -78,4 +80,15 @@ export function bindInput(canvas, net) {
   });
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Secret resume button: clicking "Extensions" in the menu bar resumes the game
+  const extensionsBtn = document.getElementById('extensions-btn');
+  if (extensionsBtn) {
+    extensionsBtn.addEventListener('click', () => {
+      if (state.bossMode) {
+        state.bossMode = false;
+        setBossModeUI(false);
+      }
+    });
+  }
 }
