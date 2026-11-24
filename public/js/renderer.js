@@ -24,7 +24,7 @@ export function createRenderer(canvas, viewport) {
     ctx.setTransform((vw / WORLD_W) * dpr, 0, 0, (vh / WORLD_H) * dpr, 0, 0);
   }
 
-  function drawSpiderFighter(p, color, tag) {
+  function drawSpiderFighter(p, color, tag, isOpponent) {
     const vx = p.vx || 0;
     const vy = p.vy || 0;
     const absVx = Math.abs(vx);
@@ -176,12 +176,27 @@ export function createRenderer(canvas, viewport) {
     ctx.fill();
     ctx.stroke();
 
-    // Subtle player label above head
+    // Overhead floating health bar for the opponent (travels with them)
+    if (isOpponent) {
+      const hpPct = Math.max(0, Math.min(1, (p.hp ?? 100) / 100));
+      const barW = 36;
+      const barH = 5;
+      const barX = headX - barW / 2;
+      const barY = headY - 16;
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+
+      ctx.fillStyle = hpPct > 0.5 ? '#22c55e' : hpPct > 0.25 ? '#f59e0b' : '#ef4444';
+      ctx.fillRect(barX, barY, barW * hpPct, barH);
+    }
+
+    // Subtle player label above head (or above health bar for opponent)
     ctx.fillStyle = '#444444';
     ctx.font = 'bold 10px Consolas, "Courier New", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(tag, headX, headY - 12);
+    ctx.fillText(tag, headX, isOpponent ? headY - 23 : headY - 12);
 
     ctx.restore();
   }
@@ -292,8 +307,9 @@ export function createRenderer(canvas, viewport) {
 
     // 8. Players
     for (const p of Object.values(players)) {
-      const playerState = p.id === myId ? me : p;
-      drawSpiderFighter(playerState, p.slot === 1 ? '#d93025' : '#1a73e8', `P${p.slot}`);
+      const isOpponent = p.id !== myId;
+      const playerState = isOpponent ? p : me;
+      drawSpiderFighter(playerState, p.slot === 1 ? '#d93025' : '#1a73e8', `P${p.slot}`, isOpponent);
     }
 
     // 9. Floating hit text
