@@ -136,11 +136,36 @@
             />
             <span id="name-char-count" class="char-count">0/7</span>
           </div>
-          <button id="btn-name-next" class="primary-btn" type="button">Continue to Teams →</button>
+          <button id="btn-name-next" class="primary-btn" type="button">Continue →</button>
           <div id="name-error" class="join-error"></div>
         </div>
 
-        <!-- Step 2: 4v4 Team Boxes + Ready + 5s Countdown -->
+        <!-- Step 2: Create Room or Join Room -->
+        <div class="join-card hidden" id="step-room">
+          <div class="join-header">
+            <span class="join-title">Room Setup</span>
+            <span class="join-sub" id="room-player-badge">Fighter</span>
+          </div>
+
+          <div class="room-mode-grid">
+            <button id="btn-mode-create" class="mode-btn active" type="button">Create Room</button>
+            <button id="btn-mode-join" class="mode-btn" type="button">Join Room</button>
+          </div>
+
+          <label class="join-label" for="room-name-input" id="room-input-label">New Room Name</label>
+          <input
+            id="room-name-input"
+            type="text"
+            maxlength="20"
+            placeholder="e.g. Sheet1 or Alpha"
+            autocomplete="off"
+          />
+
+          <button id="btn-room-submit" class="primary-btn" type="button">Create &amp; Enter Lobby →</button>
+          <div id="room-error" class="join-error"></div>
+        </div>
+
+        <!-- Step 3: 4v4 Team Boxes + Ready + 5s Countdown -->
         <div class="join-card lobby-card hidden" id="step-lobby">
           <div class="join-header">
             <span class="join-title">Select Your Team Slot</span>
