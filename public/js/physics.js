@@ -191,6 +191,7 @@ export function updatePhysics(dt, net) {
   if (me.hp <= 0) return;
   const isWebbed = performance.now() < me.webbedUntil;
   const isSpun = performance.now() < (me.spunUntil || 0);
+  const isSlipping = performance.now() < (me.slippingUntil || 0);
   const isFireFlow = performance.now() < (me.fireFlowUntil || 0);
   const styleSpeed = state.myStyle === 'acrobat' ? 1.12 : 1;
   const speedMult = (isSpun ? 0.25 : isWebbed ? 0.45 : 1) * (isFireFlow ? 1.25 : 1) * styleSpeed;
@@ -232,19 +233,35 @@ export function updatePhysics(dt, net) {
   const climbUp = keys['w'] || keys['arrowup'];
   const climbDown = keys['s'] || keys['arrowdown'];
 
-  // Horizontal movement
+  // Horizontal movement (low-traction wet-floor sliding & run-slip when slipping)
+  const traction = isSlipping ? 0.42 : 1;
   if (moveLeft) {
-    me.vx -= MOVE_ACCEL * speedMult * dt;
+    me.vx -= MOVE_ACCEL * speedMult * traction * dt;
     me.facing = -1;
   } else if (moveRight) {
-    me.vx += MOVE_ACCEL * speedMult * dt;
+    me.vx += MOVE_ACCEL * speedMult * traction * dt;
     me.facing = 1;
   } else if (me.onGround || me.climbing) {
-    me.vx *= Math.pow(0.0005, dt);
+    me.vx *= Math.pow(isSlipping ? 0.32 : 0.0005, dt);
+  }
+
+  // Run-slip water splash droplets kicking up at feet while sliding
+  if (isSlipping && Math.abs(me.vx) > 60 && Math.random() < 0.55) {
+    state.particles.push({
+      x: me.x,
+      y: me.y + PLAYER_HALF_H - 2,
+      vx: -me.vx * 0.25 + (Math.random() - 0.5) * 40,
+      vy: -45 - Math.random() * 55,
+      r: 2.3,
+      color: '#38bdf8',
+      life: 0.28,
+      maxLife: 0.28
+    });
   }
 
   if (!me.web) {
-    me.vx = Math.max(-MAX_MOVE_SPEED * speedMult, Math.min(MAX_MOVE_SPEED * speedMult, me.vx));
+    const maxVx = MAX_MOVE_SPEED * speedMult * (isSlipping ? 1.35 : 1);
+    me.vx = Math.max(-maxVx, Math.min(maxVx, me.vx));
   }
 
   const prevFeetY = me.y + PLAYER_HALF_H;
