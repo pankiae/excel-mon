@@ -426,7 +426,7 @@ function registerSocketHandlers(io) {
       }
     });
 
-    socket.on('elementalSkill', ({ element, x, y, targetIds, wall }) => {
+    socket.on('elementalSkill', ({ element, x, y, vx, vy, life, wall }) => {
       const room = currentRoomId && getRoom(currentRoomId);
       if (!room || room.roundOver || room.phase !== 'playing') return;
       const caster = room.players[socket.id];
@@ -435,28 +435,21 @@ function registerSocketHandlers(io) {
       const el = sanitizeElement(element || caster.element);
 
       if (el === 'fire') {
-        room.formula = `=FLAME_BURST("${caster.name}")`;
-        io.to(currentRoomId).emit('elementalFx', { type: 'fire_burst', x, y, color: '#ea580c', formula: room.formula });
-        if (Array.isArray(targetIds)) {
-          for (const tId of targetIds) {
-            const target = room.players[tId];
-            if (!target || target.hp <= 0 || target.team === caster.team) continue;
-            const dmg = 14;
-            target.hp = Math.max(0, target.hp - dmg);
-            target.lastHitAt = Date.now();
-            const dir = target.x >= caster.x ? 1 : -1;
-            io.to(currentRoomId).emit('hitApplied', {
-              attackerId: socket.id,
-              targetId: tId,
-              damage: dmg,
-              kx: dir * 340,
-              ky: -220,
-              targetHp: target.hp,
-              formula: `=FLAME_BURST("${caster.name}", "${target.name}", -${dmg})`
-            });
-            if (target.hp <= 0) checkTeamElimination(io, room);
-          }
-        }
+        // Throw a PUBG Molotov-style Lava Ball that lands at the cursor and splits into a burning pool
+        room.formula = `=LAVA_MOLOTOV("${caster.name}")`;
+        io.to(currentRoomId).emit('lavaBallSpawned', {
+          ball: {
+            id: `lava-${socket.id}-${Date.now()}`,
+            ownerId: socket.id,
+            team: caster.team,
+            x,
+            y,
+            vx: vx || 0,
+            vy: vy || 0,
+            life: Math.max(0.2, Math.min(0.85, typeof life === 'number' ? life : 0.45))
+          },
+          formula: room.formula
+        });
       } else if (el === 'water') {
         const healAmt = 10;
         const prevHp = caster.hp;
@@ -468,22 +461,86 @@ function registerSocketHandlers(io) {
           io.to(currentRoomId).emit('healed', { targetId: socket.id, amount: gained, targetHp: caster.hp });
         }
       } else if (el === 'earth' && wall) {
+        const now = Date.now();
         const wallObj = {
-          id: `${socket.id}-${Date.now()}`,
+          id: `${socket.id}-${now}`,
           ownerId: socket.id,
           team: caster.team,
           x: wall.x,
           y: wall.y,
           w: wall.w,
           h: wall.h,
-          expiresAt: Date.now() + 5000
+          spawnedAt: now,
+          expiresAt: now + 5000
         };
-        room.formula = `=ROCK_WALL("${caster.name}")`;
+        room.formula = `=MOUNTAIN_ROCK("${caster.name}")`;
         io.to(currentRoomId).emit('rockWallSpawned', { wall: wallObj, formula: room.formula });
       } else if (el === 'air') {
-        room.formula = `=WIND_DASH("${caster.name}")`;
-        io.to(currentRoomId).emit('elementalFx', { type: 'air_dash', x, y, color: '#0d9488', formula: room.formula });
+        // Launch a ~1cm diameter Cyclone that spins enemies for 3s
+        const now = Date.now();
+        room.formula = `=CYCLONE("${caster.name}")`;
+        io.to(currentRoomId).emit('cycloneSpawned', {
+          cyclone: {
+            id: `cyc-${socket.id}-${now}`,
+            ownerId: socket.id,
+            team: caster.team,
+            x,
+            y,
+            vx: vx || 0,
+            vy: vy || 0,
+            r: 60,
+            expiresAt: now + 3500
+          },
+          formula: room.formula
+        });
       }
+    });
+
+    socket.on('cycloneHit', ({ targetId }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room || room.roundOver || room.phase !== 'playing') return;
+      const attacker = room.players[socket.id];
+      const target = room.players[targetId];
+      if (!attacker || !target || attacker.hp <= 0 || target.hp <= 0) return;
+      if (attacker.team === target.team) return;
+
+      const dmg = 6;
+      target.hp = Math.max(0, target.hp - dmg);
+      target.lastHitAt = Date.now();
+      room.formula = `=CYCLONE_SPIN("${attacker.name}", "${target.name}", 3s)`;
+      io.to(currentRoomId).emit('playerSpun', {
+        attackerId: socket.id,
+        targetId,
+        damage: dmg,
+        targetHp: target.hp,
+        durationMs: 3000,
+        formula: room.formula
+      });
+      if (target.hp <= 0) checkTeamElimination(io, room);
+    });
+
+    socket.on('lavaBurnHit', ({ targetId }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room || room.roundOver || room.phase !== 'playing') return;
+      const attacker = room.players[socket.id];
+      const target = room.players[targetId];
+      if (!attacker || !target || attacker.hp <= 0 || target.hp <= 0) return;
+      if (attacker.team === target.team) return;
+
+      const dmg = 3;
+      target.hp = Math.max(0, target.hp - dmg);
+      target.lastHitAt = Date.now();
+      room.formula = `=LAVA_BURN("${attacker.name}", "${target.name}", -${dmg})`;
+      io.to(currentRoomId).emit('hitApplied', {
+        attackerId: socket.id,
+        targetId,
+        damage: dmg,
+        kx: 0,
+        ky: 0,
+        targetHp: target.hp,
+        formula: room.formula
+      });
+      if (target.hp <= 0) checkTeamElimination(io, room);
     });
 
     socket.on('selfHeal', ({ amount }) => {

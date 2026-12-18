@@ -131,11 +131,25 @@ export function tryElementalSkill(emitElementalSkill) {
   updateHud();
 
   if (el === 'fire') {
-    // Flame Burst: close-range AoE blast around player
-    const enemies = Object.values(players).filter(
-      p => p.id !== myId && p.team !== myTeam && p.hp > 0 && Math.hypot(p.x - me.x, p.y - me.y) < 120
-    );
-    emitElementalSkill({ element: 'fire', x: me.x, y: me.y, targetIds: enemies.map(e => e.id) });
+    // PUBG Molotov-style arc: compute exact parabolic velocity to land right at the cursor
+    const startX = me.x;
+    const startY = me.y - 6;
+    const targetX = Math.max(HEADER_W + 24, Math.min(WORLD_W - 24, mouse.x));
+    const targetY = Math.max(HEADER_H + 24, Math.min(WORLD_H - 16, mouse.y));
+    const dist = Math.hypot(targetX - startX, targetY - startY);
+    const flightTime = Math.max(0.28, Math.min(0.75, dist / 650));
+    const lavaGravity = 520;
+    const vx = (targetX - startX) / flightTime;
+    const vy = (targetY - startY - 0.5 * lavaGravity * flightTime * flightTime) / flightTime;
+
+    emitElementalSkill({
+      element: 'fire',
+      x: startX,
+      y: startY,
+      vx,
+      vy,
+      life: flightTime
+    });
   } else if (el === 'water') {
     // Tidal Surge: fluid dash toward cursor + self-heal
     const ang = Math.atan2(mouse.y - me.y, mouse.x - me.x);
@@ -144,18 +158,30 @@ export function tryElementalSkill(emitElementalSkill) {
     me.onGround = false;
     emitElementalSkill({ element: 'water', x: me.x, y: me.y });
   } else if (el === 'earth') {
-    // Rock Wall: raise a 3-cell tall solid Excel wall near cursor (clamped to arena)
-    const wx = Math.max(HEADER_W + 24, Math.min(WORLD_W - 88, mouse.x - 32));
-    const wy = Math.max(HEADER_H + 10, Math.min(WORLD_H - 63, mouse.y - 31));
-    emitElementalSkill({ element: 'earth', x: wx, y: wy, wall: { x: wx, y: wy, w: 64, h: 63 } });
-  } else if (el === 'air') {
-    // Wind Dash: high-speed aerial propulsion toward cursor
+    // Mountain-style Rock (~3cm / 120px diameter) rising from the ground in cursor direction
     const ang = Math.atan2(mouse.y - me.y, mouse.x - me.x);
-    me.vx = Math.cos(ang) * 760;
-    me.vy = Math.sin(ang) * 560 - 120;
-    me.onGround = false;
-    me.climbing = false;
-    emitElementalSkill({ element: 'air', x: me.x, y: me.y });
+    const dist = Math.min(160, Math.max(75, Math.hypot(mouse.x - me.x, mouse.y - me.y)));
+    const targetX = me.x + Math.cos(ang) * dist;
+    const targetY = me.y + Math.sin(ang) * dist;
+    const rockW = 120;
+    const rockH = 96;
+    // Snap bottom of mountain rock to the nearest cell row base
+    const rowIdx = Math.max(2, Math.min(ROWS, Math.ceil((targetY - HEADER_H) / CELL_H)));
+    const baseY = HEADER_H + rowIdx * CELL_H;
+    const wx = Math.max(HEADER_W + 6, Math.min(WORLD_W - rockW - 6, targetX - rockW / 2));
+    const wy = Math.max(HEADER_H + 4, baseY - rockH);
+    emitElementalSkill({ element: 'earth', x: wx, y: wy, wall: { x: wx, y: wy, w: rockW, h: rockH } });
+  } else if (el === 'air') {
+    // Launch a ~3cm diameter (120px) fast Cyclone toward target; enemies caught under it spin for 3s
+    const ang = Math.atan2(mouse.y - me.y, mouse.x - me.x);
+    const speed = 420;
+    emitElementalSkill({
+      element: 'air',
+      x: me.x + Math.cos(ang) * 24,
+      y: me.y + Math.sin(ang) * 24,
+      vx: Math.cos(ang) * speed,
+      vy: Math.sin(ang) * speed
+    });
   }
 }
 
@@ -209,9 +235,10 @@ export function updatePhysics(dt, net) {
   const { me, keys, players, myId, myTeam, webProjectiles, hitEffects } = state;
   if (me.hp <= 0) return;
   const isWebbed = performance.now() < me.webbedUntil;
+  const isSpun = performance.now() < (me.spunUntil || 0);
   const isFireFlow = performance.now() < (me.fireFlowUntil || 0);
   const styleSpeed = state.myStyle === 'acrobat' ? 1.12 : 1;
-  const speedMult = (isWebbed ? 0.45 : 1) * (isFireFlow ? 1.25 : 1) * styleSpeed;
+  const speedMult = (isSpun ? 0.25 : isWebbed ? 0.45 : 1) * (isFireFlow ? 1.25 : 1) * styleSpeed;
 
   if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 28);
   if (me.hitFlash > 0) me.hitFlash = Math.max(0, me.hitFlash - dt);
@@ -434,6 +461,98 @@ export function updatePhysics(dt, net) {
     }
 
     if (remove) webProjectiles.splice(i, 1);
+  }
+
+  // Update Air Cyclones (~1cm / 44px diameter): move toward target & spin enemies for 3s
+  for (let i = state.cyclones.length - 1; i >= 0; i--) {
+    const cyc = state.cyclones[i];
+    if (nowMs >= cyc.expiresAt) {
+      state.cyclones.splice(i, 1);
+      continue;
+    }
+    cyc.x += cyc.vx * dt;
+    cyc.y += cyc.vy * dt;
+    // Bounce softly off arena bounds
+    if (cyc.x < HEADER_W + cyc.r || cyc.x > WORLD_W - cyc.r) cyc.vx *= -0.8;
+    if (cyc.y < HEADER_H + cyc.r || cyc.y > WORLD_H - cyc.r) cyc.vy *= -0.8;
+
+    if (cyc.ownerId === myId) {
+      for (const opp of enemies) {
+        if (!cyc.hitIds.has(opp.id) && Math.hypot(cyc.x - opp.x, cyc.y - opp.y) < cyc.r + PLAYER_R) {
+          cyc.hitIds.add(opp.id);
+          net.emitCycloneHit(opp.id);
+        }
+      }
+    }
+  }
+
+  // Update Fire Lava Balls -> land at exact cursor target & split like PUBG Molotov (~3cm / 120px diameter)
+  for (let i = state.lavaBalls.length - 1; i >= 0; i--) {
+    const b = state.lavaBalls[i];
+    b.vy += 520 * dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.life -= dt;
+
+    const outOfBounds = b.x < HEADER_W + 10 || b.x > WORLD_W - 10 || b.y > WORLD_H - 10;
+    if (b.life <= 0 || outOfBounds) {
+      const px = Math.max(HEADER_W + 60, Math.min(WORLD_W - 60, b.x));
+      const py = Math.max(HEADER_H + 60, Math.min(WORLD_H - 16, b.y));
+      state.lavaPools.push({
+        ownerId: b.ownerId,
+        team: b.team,
+        x: px,
+        y: py,
+        r: 60, // ~3cm diameter (120px)
+        expiresAt: nowMs + 3500,
+        lastTick: 0
+      });
+      // Molotov burst sparks
+      for (let k = 0; k < 10; k++) {
+        const a = (Math.PI * 2 * k) / 10;
+        state.particles.push({
+          x: px,
+          y: py,
+          vx: Math.cos(a) * (70 + Math.random() * 60),
+          vy: Math.sin(a) * (50 + Math.random() * 50) - 40,
+          r: 3,
+          color: k % 2 === 0 ? '#ea580c' : '#fde047',
+          life: 0.35,
+          maxLife: 0.35
+        });
+      }
+      state.lavaBalls.splice(i, 1);
+    }
+  }
+
+  // Update Fire Molotov Lava Pools (burn enemies inside)
+  for (let i = state.lavaPools.length - 1; i >= 0; i--) {
+    const pool = state.lavaPools[i];
+    if (nowMs >= pool.expiresAt) {
+      state.lavaPools.splice(i, 1);
+      continue;
+    }
+    if (Math.random() < 0.35) {
+      state.particles.push({
+        x: pool.x + (Math.random() - 0.5) * pool.r * 1.8,
+        y: pool.y,
+        vx: (Math.random() - 0.5) * 18,
+        vy: -35 - Math.random() * 35,
+        r: 2.5,
+        color: Math.random() < 0.5 ? '#f97316' : '#fde047',
+        life: 0.3,
+        maxLife: 0.3
+      });
+    }
+    if (pool.ownerId === myId && nowMs - pool.lastTick >= 600) {
+      for (const opp of enemies) {
+        if (Math.hypot(pool.x - opp.x, pool.y - opp.y) < pool.r + PLAYER_R) {
+          pool.lastTick = nowMs;
+          net.emitLavaBurnHit(opp.id);
+          break;
+        }
+      }
+    }
   }
 
   // Elemental AoE / skill visual effects

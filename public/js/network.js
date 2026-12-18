@@ -49,10 +49,10 @@ export function createNetwork() {
   const styleDescEl = document.getElementById('style-desc');
 
   const ELEMENT_META = {
-    fire: { icon: '🔥', desc: 'Fireball (12 dmg) · Q: Flame Burst AoE · Ult: Fire Flow Barrage' },
+    fire: { icon: '🔥', desc: 'Wizard Fireball (12 dmg) · Q: Lava Ball → Molotov Split · Ult: Fire Flow' },
     water: { icon: '💧', desc: 'Water Stream (9 dmg + slow) · Q: Tidal Surge (+10 HP) · Ult: Tsunami Fan (+15 HP)' },
-    earth: { icon: '🪨', desc: 'Boulder (14 dmg + knockback) · Q: Rock Wall (5s) · Ult: Tectonic Slam' },
-    air: { icon: '💨', desc: 'Wind Blade (8 dmg, ultra-fast) · Q: Wind Dash · Ult: Cyclone Burst' }
+    earth: { icon: '🪨', desc: 'Boulder (14 dmg + knockback) · Q: Rising Mountain Rock · Ult: Tectonic Slam' },
+    air: { icon: '💨', desc: 'Mini Cyclone (8 dmg) · Q: Cyclone Trap (3s Spin) · Ult: Cyclone Burst' }
   };
 
   const STYLE_META = {
@@ -436,6 +436,52 @@ export function createNetwork() {
   socket.on('rockWallSpawned', ({ wall, formula }) => {
     if (!state.bossMode && formula) setFormula(formula);
     state.rockWalls.push(wall);
+    // Dirt eruption burst particles
+    for (let i = 0; i < 8; i++) {
+      state.particles.push({
+        x: wall.x + Math.random() * wall.w,
+        y: wall.y + wall.h,
+        vx: (Math.random() - 0.5) * 110,
+        vy: -60 - Math.random() * 90,
+        r: 2.5 + Math.random() * 2,
+        color: '#78716c',
+        life: 0.35,
+        maxLife: 0.35
+      });
+    }
+  });
+
+  socket.on('cycloneSpawned', ({ cyclone, formula }) => {
+    if (!state.bossMode && formula) setFormula(formula);
+    state.cyclones.push({ ...cyclone, hitIds: new Set() });
+  });
+
+  socket.on('playerSpun', ({ attackerId, targetId, damage, targetHp, durationMs, formula }) => {
+    if (!state.bossMode && formula) setFormula(formula);
+    const now = performance.now();
+    if (state.players[targetId]) {
+      state.players[targetId].hp = targetHp;
+      state.players[targetId].spunUntil = now + durationMs;
+    }
+    if (targetId === state.myId) {
+      state.me.hp = targetHp;
+      state.me.spunUntil = now + durationMs;
+      state.me.vy = -180;
+      state.screenShake = Math.max(state.screenShake, 6);
+    }
+    if (attackerId === state.myId) {
+      gainPowerOnHit();
+    }
+    const t = targetId === state.myId ? state.me : state.players[targetId];
+    if (t) {
+      state.hitEffects.push({ x: t.x, y: t.y, text: `🌀 SPIN 3s! -${damage}`, life: 0.9, color: '#0d9488' });
+    }
+    updateHud();
+  });
+
+  socket.on('lavaBallSpawned', ({ ball, formula }) => {
+    if (!state.bossMode && formula) setFormula(formula);
+    state.lavaBalls.push(ball);
   });
 
   socket.on('elementalFx', ({ type, x, y, color, formula }) => {
@@ -467,6 +513,9 @@ export function createNetwork() {
   socket.on('roundStart', (roomState) => {
     state.roundOver = false;
     state.rockWalls = [];
+    state.cyclones = [];
+    state.lavaBalls = [];
+    state.lavaPools = [];
     state.elementalFx = [];
     hideBanner();
     syncRoomState(roomState);
@@ -491,6 +540,8 @@ export function createNetwork() {
     emitFireWebShot: (proj) => socket.emit('fireWebShot', proj),
     emitWebShotHit: (payload) => socket.emit('webShotHit', payload),
     emitElementalSkill: (payload) => socket.emit('elementalSkill', payload),
+    emitCycloneHit: (targetId) => socket.emit('cycloneHit', { targetId }),
+    emitLavaBurnHit: (targetId) => socket.emit('lavaBurnHit', { targetId }),
     emitSelfHeal: (amount) => socket.emit('selfHeal', { amount })
   };
 }
