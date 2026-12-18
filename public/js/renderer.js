@@ -91,7 +91,7 @@ export function createRenderer(canvas, viewport) {
     }
     const drawColor = (p.hitFlash && p.hitFlash > 0)
       ? '#ffffff'
-      : (el === 'fire' ? '#f97316' : el === 'water' ? '#0284c7' : el === 'earth' ? '#64748b' : color);
+      : (el === 'fire' ? '#f97316' : el === 'water' ? '#0284c7' : el === 'earth' ? '#64748b' : el === 'air' ? '#94a3b8' : color);
     const baseLineW = (style === 'sentinel' ? 5.0 : 4.2) + (el === 'earth' ? 0.9 : 0);
     ctx.strokeStyle = drawColor;
     ctx.fillStyle = drawColor;
@@ -151,6 +151,36 @@ export function createRenderer(canvas, viewport) {
         }
         ctx.restore();
       }
+    } else if (el === 'air') {
+      // Living Wind ("Air Man"): airy misty glow, swirling wind rings at feet, and orbiting breeze specks
+      ctx.shadowColor = '#cbd5e1';
+      ctx.shadowBlur = 12;
+
+      ctx.save();
+      ctx.shadowBlur = 0;
+      // Swirling wind cushion rings beneath feet
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.75)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(p.x, feetY + 1, 13, 3.8, 0, (t * 8) % (Math.PI * 2), ((t * 8) % (Math.PI * 2)) + Math.PI * 1.4);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.9)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(p.x, feetY - 2, 9, 2.8, 0, (-t * 10) % (Math.PI * 2), ((-t * 10) % (Math.PI * 2)) + Math.PI * 1.2);
+      ctx.stroke();
+
+      // Orbiting airy mist specks around body
+      for (let e = 0; e < 4; e++) {
+        const a = t * 6 + e * (Math.PI / 2);
+        const ex = p.x + Math.cos(a) * 14;
+        const ey = p.y - 2 + Math.sin(a * 1.5) * 12;
+        ctx.fillStyle = e % 2 === 0 ? 'rgba(241, 245, 249, 0.9)' : 'rgba(148, 163, 184, 0.75)';
+        ctx.beginPath();
+        ctx.arc(ex, ey, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // --- BACK-LAYER STYLE & ELEMENTAL AURAS ---
@@ -460,6 +490,12 @@ export function createRenderer(canvas, viewport) {
         headGrad.addColorStop(0.55, '#38bdf8');
         headGrad.addColorStop(1, '#0284c7');
         ctx.fillStyle = headGrad;
+      } else if (el === 'air') {
+        const headGrad = ctx.createRadialGradient(headX, headY, 1, headX, headY, headR);
+        headGrad.addColorStop(0, '#ffffff');
+        headGrad.addColorStop(0.6, '#e2e8f0');
+        headGrad.addColorStop(1, '#94a3b8');
+        ctx.fillStyle = headGrad;
       } else {
         ctx.fillStyle = '#ffffff';
       }
@@ -510,9 +546,26 @@ export function createRenderer(canvas, viewport) {
       drawRockJoint(shoulderX - 5.5, shoulderY, 3.8);
       drawRockJoint(shoulderX + 5.5, shoulderY, 3.8);
       ctx.restore();
+    } else if (el === 'air') {
+      // Sleek swirling wind-stream wisps flowing smoothly off the top of the head
+      ctx.save();
+      ctx.shadowBlur = 0;
+      const trail = -Math.max(-9, Math.min(9, vx * 0.03)) - dir * 2;
+      for (let w = -1; w <= 1; w++) {
+        const sway = Math.sin(t * 15 + w * 1.7) * 3.5 + trail;
+        const h = w === 0 ? 11 : 7;
+        ctx.strokeStyle = w === 0 ? 'rgba(241, 245, 249, 0.95)' : 'rgba(148, 163, 184, 0.85)';
+        ctx.lineWidth = w === 0 ? 2.6 : 1.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(headX + w * 3.2, headY - headR + 1);
+        ctx.quadraticCurveTo(headX + w * 3 + sway * 0.6, headY - headR - h * 0.5, headX + w * 2 + sway * 1.2, headY - headR - h);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
-    if (style === 'striker' && el !== 'fire' && el !== 'water' && el !== 'earth') {
+    if (style === 'striker' && el !== 'fire' && el !== 'water' && el !== 'earth' && el !== 'air') {
       // Striker: martial-arts headband with fluttering tails (skipped on Human Torch fire head)
       ctx.save();
       ctx.strokeStyle = '#f59e0b';
