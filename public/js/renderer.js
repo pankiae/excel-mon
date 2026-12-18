@@ -69,6 +69,11 @@ export function createRenderer(canvas, viewport) {
     const headY = shoulderY - headR - 2;
 
     ctx.save();
+    // Scale character up slightly (~1.22x) anchored at feet so feet stay planted on cell base
+    ctx.translate(p.x, feetY);
+    ctx.scale(1.22, 1.22);
+    ctx.translate(-p.x, -feetY);
+
     // If caught in an Air Cyclone, spin the fighter rapidly for 3s!
     const isSpun = p.spunUntil && performance.now() < p.spunUntil;
     const isKnockedDown = p.knockdownUntil && performance.now() < p.knockdownUntil;
