@@ -452,7 +452,7 @@ function registerSocketHandlers(io) {
           formula: room.formula
         });
       } else if (el === 'water') {
-        // Pour rain & slippery water puddle at cursor for 5s
+        // Pour rain & slippery water puddle at cursor for 10s
         const now = Date.now();
         room.formula = `=RAIN_STORM("${caster.name}")`;
         io.to(currentRoomId).emit('rainZoneSpawned', {
@@ -463,7 +463,7 @@ function registerSocketHandlers(io) {
             x,
             y,
             r: 60,
-            expiresAt: now + 5000
+            expiresAt: now + 10000
           },
           formula: room.formula
         });
@@ -559,7 +559,7 @@ function registerSocketHandlers(io) {
       if (!attacker || !target || attacker.hp <= 0 || target.hp <= 0) return;
       if (attacker.team === target.team) return;
 
-      const dmg = 4;
+      const dmg = 5;
       target.hp = Math.max(0, target.hp - dmg);
       target.lastHitAt = Date.now();
       const dir = slipDir >= 0 ? 1 : -1;
@@ -568,9 +568,10 @@ function registerSocketHandlers(io) {
         attackerId: socket.id,
         targetId,
         damage: dmg,
-        kx: dir * 320,
-        ky: -115,
+        kx: dir * 280,
+        ky: -80,
         slipMs: 1400,
+        knockdownMs: 1000,
         targetHp: target.hp,
         formula: room.formula
       });

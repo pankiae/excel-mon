@@ -71,11 +71,17 @@ export function createRenderer(canvas, viewport) {
     ctx.save();
     // If caught in an Air Cyclone, spin the fighter rapidly for 3s!
     const isSpun = p.spunUntil && performance.now() < p.spunUntil;
+    const isKnockedDown = p.knockdownUntil && performance.now() < p.knockdownUntil;
     const isSlipping = p.slippingUntil && performance.now() < p.slippingUntil;
     if (isSpun) {
       ctx.translate(p.x, p.y);
       ctx.rotate(t * 16);
       ctx.translate(-p.x, -p.y);
+    } else if (isKnockedDown) {
+      // Slipped and settled flat on the ground for 1s!
+      ctx.translate(p.x, feetY - 4);
+      ctx.rotate(-dir * (Math.PI / 2));
+      ctx.translate(-p.x, -(feetY - 4));
     } else if (isSlipping) {
       // Classic wet-floor slip lean backward with wobble
       const wobble = Math.sin(t * 22) * 0.1;
@@ -880,9 +886,9 @@ export function createRenderer(canvas, viewport) {
       ctx.restore();
     }
 
-    // 7a5. Water Q Rain Pouring from Top & Slippery Water Puddles (5s)
+    // 7a5. Water Q Rain Pouring from Top & Slippery Water Puddles (10s)
     for (const rz of state.rainZones) {
-      const rem = Math.max(0, (rz.expiresAt - nowWallMs) / 5000);
+      const rem = Math.max(0, (rz.expiresAt - nowWallMs) / 10000);
       ctx.save();
       ctx.globalAlpha = Math.min(1, 0.35 + rem * 0.65);
 

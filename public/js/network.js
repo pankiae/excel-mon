@@ -49,7 +49,7 @@ export function createNetwork() {
 
   const ELEMENT_META = {
     fire: { icon: '🔥', desc: 'Wizard Fireball (12 dmg) · Q: Sky Lava Molotov' },
-    water: { icon: '💧', desc: 'Water Stream (9 dmg + slow) · Q: 5s Rain & Slippery Puddle' },
+    water: { icon: '💧', desc: 'Water Stream (9 dmg + slow) · Q: 10s Rain & Slip Knockdown' },
     earth: { icon: '🪨', desc: 'Boulder (14 dmg + knockback) · Q: Rising Mountain Rock' },
     air: { icon: '💨', desc: 'Mini Cyclone (8 dmg) · Q: Fast Cyclone (3s Spin)' }
   };
@@ -371,11 +371,12 @@ export function createNetwork() {
     }
   });
 
-  socket.on('hitApplied', ({ attackerId, targetId, damage, kx, ky, slipMs, targetHp, formula }) => {
+  socket.on('hitApplied', ({ attackerId, targetId, damage, kx, ky, slipMs, knockdownMs, targetHp, formula }) => {
     if (!state.bossMode) setFormula(formula);
     if (state.players[targetId]) {
       state.players[targetId].hp = targetHp;
       if (slipMs) state.players[targetId].slippingUntil = performance.now() + slipMs;
+      if (knockdownMs) state.players[targetId].knockdownUntil = performance.now() + knockdownMs;
     }
     if (targetId === state.myId) {
       state.me.hp = targetHp;
@@ -383,6 +384,7 @@ export function createNetwork() {
       state.me.vy += ky;
       state.me.web = null;
       if (slipMs) state.me.slippingUntil = performance.now() + slipMs;
+      if (knockdownMs) state.me.knockdownUntil = performance.now() + knockdownMs;
       state.screenShake = Math.max(state.screenShake, damage >= 14 ? 8 : 4);
     }
     if (attackerId === state.myId) {

@@ -50,6 +50,7 @@ export const state = {
     webbedUntil: 0,
     spunUntil: 0,
     slippingUntil: 0,
+    knockdownUntil: 0,
     bowPull: 0,
     bowRelease: 0,
     reloadProgress: 1
