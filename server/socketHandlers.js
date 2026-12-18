@@ -426,7 +426,7 @@ function registerSocketHandlers(io) {
       }
     });
 
-    socket.on('elementalSkill', ({ element, x, y, vx, vy, life, wall }) => {
+    socket.on('elementalSkill', ({ element, x, y, targetY, vx, vy, life, wall }) => {
       const room = currentRoomId && getRoom(currentRoomId);
       if (!room || room.roundOver || room.phase !== 'playing') return;
       const caster = room.players[socket.id];
@@ -435,8 +435,8 @@ function registerSocketHandlers(io) {
       const el = sanitizeElement(element || caster.element);
 
       if (el === 'fire') {
-        // Throw a PUBG Molotov-style Lava Ball that lands at the cursor and splits into a burning pool
-        room.formula = `=LAVA_MOLOTOV("${caster.name}")`;
+        // Drop a Fire Molotov straight onto the cursor and split into a burning pool
+        room.formula = `=FIRE_MOLOTOV("${caster.name}")`;
         io.to(currentRoomId).emit('lavaBallSpawned', {
           ball: {
             id: `lava-${socket.id}-${Date.now()}`,
@@ -444,9 +444,10 @@ function registerSocketHandlers(io) {
             team: caster.team,
             x,
             y,
-            vx: vx || 0,
-            vy: vy || 0,
-            life: Math.max(0.2, Math.min(0.85, typeof life === 'number' ? life : 0.45))
+            targetY: typeof targetY === 'number' ? targetY : y + 140,
+            vx: 0,
+            vy: vy || 920,
+            life: Math.max(0.15, Math.min(1.2, typeof life === 'number' ? life : 0.7))
           },
           formula: room.formula
         });

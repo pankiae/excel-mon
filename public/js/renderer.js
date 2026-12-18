@@ -494,20 +494,33 @@ export function createRenderer(canvas, viewport) {
       ctx.restore();
     }
 
-    // 7a3. Fire Q Lava Balls in flight
+    // 7a3. Fire Q Sky-Drop Lava Balls in flight (blazing meteor streak from the sky)
     for (const b of state.lavaBalls) {
       ctx.save();
+      // Blazing vertical sky-trail above the falling lava ball
+      const grad = ctx.createLinearGradient(b.x, b.y - 54, b.x, b.y);
+      grad.addColorStop(0, 'rgba(234, 88, 12, 0)');
+      grad.addColorStop(0.5, 'rgba(234, 88, 12, 0.55)');
+      grad.addColorStop(1, 'rgba(253, 224, 71, 0.9)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y - 54);
+      ctx.lineTo(b.x - 10, b.y);
+      ctx.lineTo(b.x + 10, b.y);
+      ctx.closePath();
+      ctx.fill();
+
       ctx.fillStyle = '#dc2626';
       ctx.beginPath();
-      ctx.arc(b.x, b.y, 9, 0, Math.PI * 2);
+      ctx.arc(b.x, b.y, 10, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#f97316';
       ctx.beginPath();
-      ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+      ctx.arc(b.x, b.y, 6.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(b.x - 1, b.y - 1, 3, 0, Math.PI * 2);
+      ctx.arc(b.x, b.y + 1, 3.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
