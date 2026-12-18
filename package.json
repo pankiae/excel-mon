@@ -1,5 +1,5 @@
 {
-  "name": "xlsx-spider-fighter",
+  "name": "excel-mon",
   "version": "1.0.0",
   "description": "2-player Spider-Man style fighting game inside a fixed-size Excel spreadsheet",
   "main": "server.js",
