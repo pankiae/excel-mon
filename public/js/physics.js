@@ -131,24 +131,21 @@ export function tryElementalSkill(emitElementalSkill) {
   updateHud();
 
   if (el === 'fire') {
-    // PUBG Molotov-style arc: compute exact parabolic velocity to land right at the cursor
-    const startX = me.x;
-    const startY = me.y - 6;
-    const targetX = Math.max(HEADER_W + 24, Math.min(WORLD_W - 24, mouse.x));
-    const targetY = Math.max(HEADER_H + 24, Math.min(WORLD_H - 16, mouse.y));
-    const dist = Math.hypot(targetX - startX, targetY - startY);
-    const flightTime = Math.max(0.28, Math.min(0.75, dist / 650));
-    const lavaGravity = 520;
-    const vx = (targetX - startX) / flightTime;
-    const vy = (targetY - startY - 0.5 * lavaGravity * flightTime * flightTime) / flightTime;
+    // Drop from the sky (top of the sheet) straight onto the cursor and split into a Molotov fire pool
+    const targetX = Math.max(HEADER_W + 60, Math.min(WORLD_W - 60, mouse.x));
+    const targetY = Math.max(HEADER_H + 30, Math.min(WORLD_H - 16, mouse.y));
+    const startY = HEADER_H;
+    const dropSpeed = 920;
+    const flightTime = Math.max(0.12, (targetY - startY) / dropSpeed);
 
     emitElementalSkill({
       element: 'fire',
-      x: startX,
+      x: targetX,
       y: startY,
-      vx,
-      vy,
-      life: flightTime
+      targetY,
+      vx: 0,
+      vy: dropSpeed,
+      life: flightTime + 0.1
     });
   } else if (el === 'water') {
     // Tidal Surge: fluid dash toward cursor + self-heal
@@ -446,18 +443,18 @@ export function updatePhysics(dt, net) {
     }
   }
 
-  // Update Fire Lava Balls -> land at exact cursor target & split like PUBG Molotov (~3cm / 120px diameter)
+  // Update Fire Lava Drops -> drop straight onto cursor & split like fire Molotov (~3cm / 120px diameter)
   for (let i = state.lavaBalls.length - 1; i >= 0; i--) {
     const b = state.lavaBalls[i];
-    b.vy += 520 * dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
 
-    const outOfBounds = b.x < HEADER_W + 10 || b.x > WORLD_W - 10 || b.y > WORLD_H - 10;
-    if (b.life <= 0 || outOfBounds) {
+    const reachedTarget = typeof b.targetY === 'number' && b.y >= b.targetY;
+    const outOfBounds = b.y > WORLD_H - 10;
+    if (reachedTarget || b.life <= 0 || outOfBounds) {
       const px = Math.max(HEADER_W + 60, Math.min(WORLD_W - 60, b.x));
-      const py = Math.max(HEADER_H + 60, Math.min(WORLD_H - 16, b.y));
+      const py = Math.max(HEADER_H + 30, Math.min(WORLD_H - 16, typeof b.targetY === 'number' ? b.targetY : b.y));
       state.lavaPools.push({
         ownerId: b.ownerId,
         team: b.team,
