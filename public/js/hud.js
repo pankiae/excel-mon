@@ -4,7 +4,11 @@ const myHudEl = document.getElementById('my-hud');
 const myDotEl = document.getElementById('my-dot');
 const myNameEl = document.getElementById('my-name');
 const myHpEl = document.getElementById('my-hp');
+const myHpTrailEl = document.getElementById('my-hp-trail');
 const myHpTextEl = document.getElementById('my-hp-text');
+const myStyleBadgeEl = document.getElementById('my-style-badge');
+const qSkillPillEl = document.getElementById('q-skill-pill');
+const qSkillLabelEl = document.getElementById('q-skill-label');
 const myPowerEl = document.getElementById('my-power');
 const myPowerTextEl = document.getElementById('my-power-text');
 const p1ScoreEl = document.getElementById('p1-score');
@@ -42,11 +46,28 @@ export function updateHud() {
   myHudEl.classList.toggle('p2', !isTeamA);
   myDotEl.classList.toggle('p1-dot', isTeamA);
   myDotEl.classList.toggle('p2-dot', !isTeamA);
-  myNameEl.textContent = state.myName ? `${state.myName} (Team ${state.myTeam})` : 'You';
+  const elIcons = { fire: '🔥', water: '💧', earth: '🪨', air: '💨' };
+  const styleLabels = {
+    striker: '🥋 Striker',
+    acrobat: '⚡ Acrobat',
+    sentinel: '🛡️ Sentinel',
+    bender: '🎯 Bender'
+  };
+  const elIcon = elIcons[state.myElement] || '🔥';
+  myNameEl.textContent = state.myName ? `${elIcon} ${state.myName} (Team ${state.myTeam})` : 'You';
+  if (myStyleBadgeEl) myStyleBadgeEl.textContent = styleLabels[state.myStyle] || '🥋 Striker';
 
   const hp = Math.max(0, Math.min(100, Math.round(state.me.hp)));
   myHpEl.style.width = `${hp}%`;
+  if (myHpTrailEl) myHpTrailEl.style.width = `${hp}%`;
   myHpTextEl.textContent = hp > 0 ? `${hp} HP` : 'KO';
+
+  if (qSkillPillEl && qSkillLabelEl) {
+    const cd = state.me.skillCooldown || 0;
+    const isReady = cd <= 0.05;
+    qSkillPillEl.classList.toggle('ready', isReady);
+    qSkillLabelEl.textContent = isReady ? `${elIcon} READY` : `${elIcon} ${cd.toFixed(1)}s`;
+  }
 
   const power = Math.max(0, Math.min(40, Math.round(state.me.power || 0)));
   if (myPowerEl) myPowerEl.style.width = `${(power / 40) * 100}%`;

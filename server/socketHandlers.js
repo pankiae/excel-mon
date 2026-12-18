@@ -1,6 +1,8 @@
 const {
   MAX_HP,
   MAX_PER_TEAM,
+  sanitizeElement,
+  sanitizeStyle,
   getOrCreateRoom,
   getRoom,
   getAllRooms,
@@ -221,10 +223,12 @@ function registerSocketHandlers(io) {
       });
     });
 
-    socket.on('joinRoom', ({ roomId, name, team, slotIndex }) => {
+    socket.on('joinRoom', ({ roomId, name, team, slotIndex, element, style }) => {
       const cleanRoom = (roomId || 'Sheet1').trim().slice(0, 20) || 'Sheet1';
       const cleanName = String(name || 'Player').slice(0, 7);
       const cleanTeam = team === 'B' ? 'B' : 'A';
+      const cleanElement = sanitizeElement(element);
+      const cleanStyle = sanitizeStyle(style);
 
       const room = getOrCreateRoom(cleanRoom);
 
@@ -242,7 +246,7 @@ function registerSocketHandlers(io) {
       currentRoomId = cleanRoom;
       socket.join(cleanRoom);
 
-      room.players[socket.id] = createPlayer(socket.id, cleanName, cleanTeam, assignedSlot);
+      room.players[socket.id] = createPlayer(socket.id, cleanName, cleanTeam, assignedSlot, cleanElement, cleanStyle);
 
       // Joining during countdown resets countdown so new player can ready up
       if (room.phase === 'countdown') {
@@ -254,6 +258,8 @@ function registerSocketHandlers(io) {
         id: socket.id,
         name: cleanName,
         team: cleanTeam,
+        element: cleanElement,
+        style: cleanStyle,
         slotIndex: assignedSlot,
         roomId: cleanRoom,
         roomState
@@ -261,6 +267,24 @@ function registerSocketHandlers(io) {
 
       io.to(cleanRoom).emit('roomUpdate', roomState);
       broadcastLobby(io, cleanRoom);
+    });
+
+    socket.on('setElement', ({ element }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      const p = room && room.players[socket.id];
+      if (!p || (room.phase !== 'lobby' && room.phase !== 'countdown')) return;
+      p.element = sanitizeElement(element);
+      io.to(currentRoomId).emit('roomUpdate', getPublicRoomState(room));
+      broadcastLobby(io, currentRoomId);
+    });
+
+    socket.on('setStyle', ({ style }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      const p = room && room.players[socket.id];
+      if (!p || (room.phase !== 'lobby' && room.phase !== 'countdown')) return;
+      p.style = sanitizeStyle(style);
+      io.to(currentRoomId).emit('roomUpdate', getPublicRoomState(room));
+      broadcastLobby(io, currentRoomId);
     });
 
     socket.on('toggleReady', () => {
@@ -298,6 +322,7 @@ function registerSocketHandlers(io) {
         web: state.web,
         wallCling: state.wallCling,
         attacking: state.attacking,
+        comboStep: state.comboStep || 0,
         bowPull: state.bowPull || 0,
         bowRelease: state.bowRelease || 0,
         reloadProgress: state.reloadProgress ?? 1
@@ -313,6 +338,7 @@ function registerSocketHandlers(io) {
         web: p.web,
         wallCling: p.wallCling,
         attacking: p.attacking,
+        comboStep: p.comboStep,
         bowPull: p.bowPull,
         bowRelease: p.bowRelease,
         reloadProgress: p.reloadProgress
@@ -328,7 +354,8 @@ function registerSocketHandlers(io) {
       if (!attacker || !target || attacker.hp <= 0 || target.hp <= 0) return;
       if (attacker.team === target.team) return;
 
-      const dmg = Math.min(25, Math.max(5, Math.round(damage)));
+      let dmg = Math.min(25, Math.max(5, Math.round(damage)));
+      if (target.style === 'sentinel') dmg = Math.max(4, Math.round(dmg * 0.8));
       target.hp = Math.max(0, target.hp - dmg);
       target.lastHitAt = Date.now();
 
@@ -354,10 +381,15 @@ function registerSocketHandlers(io) {
       const room = currentRoomId && getRoom(currentRoomId);
       const p = room && room.players[socket.id];
       if (!p || p.hp <= 0 || room.phase !== 'playing') return;
-      socket.to(currentRoomId).emit('opponentWebShot', { ownerId: socket.id, team: p.team, ...proj });
+      socket.to(currentRoomId).emit('opponentWebShot', {
+        ownerId: socket.id,
+        team: p.team,
+        element: p.element || 'fire',
+        ...proj
+      });
     });
 
-    socket.on('webShotHit', ({ targetId }) => {
+    socket.on('webShotHit', ({ targetId, element, kx, ky }) => {
       const room = currentRoomId && getRoom(currentRoomId);
       if (!room || room.roundOver || room.phase !== 'playing') return;
 
@@ -366,22 +398,105 @@ function registerSocketHandlers(io) {
       if (!attacker || !target || attacker.hp <= 0 || target.hp <= 0) return;
       if (attacker.team === target.team) return;
 
-      const dmg = 8;
+      const el = sanitizeElement(element || attacker.element);
+      const dmgMap = { fire: 12, water: 9, earth: 14, air: 8 };
+      const fnMap = { fire: 'FIREBALL', water: 'WATER_STREAM', earth: 'BOULDER', air: 'WIND_BLADE' };
+      const slowMap = { fire: 0, water: 650, earth: 250, air: 0 };
+
+      let dmg = dmgMap[el] || 8;
+      if (target.style === 'sentinel') dmg = Math.max(4, Math.round(dmg * 0.8));
       target.hp = Math.max(0, target.hp - dmg);
       target.lastHitAt = Date.now();
-      room.formula = `=CROSSBOW("${attacker.name}", "${target.name}", -${dmg})`;
+      room.formula = `=${fnMap[el]}("${attacker.name}", "${target.name}", -${dmg})`;
 
       io.to(currentRoomId).emit('webbed', {
         attackerId: socket.id,
         targetId,
+        element: el,
         damage: dmg,
+        kx: typeof kx === 'number' ? kx : 0,
+        ky: typeof ky === 'number' ? ky : 0,
         targetHp: target.hp,
-        durationMs: 700,
+        durationMs: slowMap[el] || 0,
         formula: room.formula
       });
 
       if (target.hp <= 0) {
         checkTeamElimination(io, room);
+      }
+    });
+
+    socket.on('elementalSkill', ({ element, x, y, targetIds, wall }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room || room.roundOver || room.phase !== 'playing') return;
+      const caster = room.players[socket.id];
+      if (!caster || caster.hp <= 0) return;
+
+      const el = sanitizeElement(element || caster.element);
+
+      if (el === 'fire') {
+        room.formula = `=FLAME_BURST("${caster.name}")`;
+        io.to(currentRoomId).emit('elementalFx', { type: 'fire_burst', x, y, color: '#ea580c', formula: room.formula });
+        if (Array.isArray(targetIds)) {
+          for (const tId of targetIds) {
+            const target = room.players[tId];
+            if (!target || target.hp <= 0 || target.team === caster.team) continue;
+            const dmg = 14;
+            target.hp = Math.max(0, target.hp - dmg);
+            target.lastHitAt = Date.now();
+            const dir = target.x >= caster.x ? 1 : -1;
+            io.to(currentRoomId).emit('hitApplied', {
+              attackerId: socket.id,
+              targetId: tId,
+              damage: dmg,
+              kx: dir * 340,
+              ky: -220,
+              targetHp: target.hp,
+              formula: `=FLAME_BURST("${caster.name}", "${target.name}", -${dmg})`
+            });
+            if (target.hp <= 0) checkTeamElimination(io, room);
+          }
+        }
+      } else if (el === 'water') {
+        const healAmt = 10;
+        const prevHp = caster.hp;
+        caster.hp = Math.min(MAX_HP, caster.hp + healAmt);
+        const gained = caster.hp - prevHp;
+        room.formula = `=TIDAL_SURGE("${caster.name}", +${gained})`;
+        io.to(currentRoomId).emit('elementalFx', { type: 'water_surge', x, y, color: '#0284c7', formula: room.formula });
+        if (gained > 0) {
+          io.to(currentRoomId).emit('healed', { targetId: socket.id, amount: gained, targetHp: caster.hp });
+        }
+      } else if (el === 'earth' && wall) {
+        const wallObj = {
+          id: `${socket.id}-${Date.now()}`,
+          ownerId: socket.id,
+          team: caster.team,
+          x: wall.x,
+          y: wall.y,
+          w: wall.w,
+          h: wall.h,
+          expiresAt: Date.now() + 5000
+        };
+        room.formula = `=ROCK_WALL("${caster.name}")`;
+        io.to(currentRoomId).emit('rockWallSpawned', { wall: wallObj, formula: room.formula });
+      } else if (el === 'air') {
+        room.formula = `=WIND_DASH("${caster.name}")`;
+        io.to(currentRoomId).emit('elementalFx', { type: 'air_dash', x, y, color: '#0d9488', formula: room.formula });
+      }
+    });
+
+    socket.on('selfHeal', ({ amount }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room || room.roundOver || room.phase !== 'playing') return;
+      const p = room.players[socket.id];
+      if (!p || p.hp <= 0) return;
+      const healAmt = Math.min(15, Math.max(1, Math.round(amount || 10)));
+      const prevHp = p.hp;
+      p.hp = Math.min(MAX_HP, p.hp + healAmt);
+      const gained = p.hp - prevHp;
+      if (gained > 0) {
+        io.to(currentRoomId).emit('healed', { targetId: socket.id, amount: gained, targetHp: p.hp });
       }
     });
 

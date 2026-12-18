@@ -1,5 +1,15 @@
 const MAX_HP = 100;
 const MAX_PER_TEAM = 4;
+const VALID_ELEMENTS = ['fire', 'water', 'earth', 'air'];
+const VALID_STYLES = ['striker', 'acrobat', 'sentinel', 'bender'];
+
+function sanitizeElement(el) {
+  return VALID_ELEMENTS.includes(el) ? el : 'fire';
+}
+
+function sanitizeStyle(st) {
+  return VALID_STYLES.includes(st) ? st : 'striker';
+}
 
 const ENTRY_EMOTES = [
   '⚡ BRING IT!',
@@ -21,6 +31,7 @@ function getOrCreateRoom(roomId, hostId = null) {
       id: roomId,
       hostId,
       players: {},
+      rockWalls: [],
       scores: { A: 0, B: 0 },
       round: 1,
       roundOver: false,
@@ -56,6 +67,8 @@ function getTeamSlots(room) {
         id: p.id,
         name: p.name,
         team: p.team,
+        element: p.element,
+        style: p.style,
         slotIndex: p.slotIndex,
         ready: p.ready
       };
@@ -97,13 +110,15 @@ function getSpawnForTeam(team, slotIndex) {
   return { x: 1130 - (idx % 2) * 85, y, facing: -1 };
 }
 
-function createPlayer(socketId, name, team, slotIndex) {
+function createPlayer(socketId, name, team, slotIndex, element = 'fire', style = 'striker') {
   const spawn = getSpawnForTeam(team, slotIndex);
   const emote = ENTRY_EMOTES[(slotIndex + (team === 'B' ? 4 : 0)) % ENTRY_EMOTES.length];
   return {
     id: socketId,
     name: name.slice(0, 7),
     team,
+    element: sanitizeElement(element),
+    style: sanitizeStyle(style),
     slotIndex,
     ready: false,
     emote,
@@ -149,6 +164,7 @@ function getPublicRoomState(room) {
 function resetPlayersForNextRound(room) {
   room.round += 1;
   room.roundOver = false;
+  room.rockWalls = [];
   room.formula = `=FIGHT(TeamA, TeamB) // Round ${room.round}`;
 
   for (const p of Object.values(room.players)) {
@@ -172,6 +188,10 @@ function getAllRooms() {
 module.exports = {
   MAX_HP,
   MAX_PER_TEAM,
+  VALID_ELEMENTS,
+  VALID_STYLES,
+  sanitizeElement,
+  sanitizeStyle,
   getOrCreateRoom,
   getRoom,
   getAllRooms,

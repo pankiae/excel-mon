@@ -14,18 +14,29 @@ import {
   PLAYER_HALF_H
 } from './config.js';
 import { state } from './state.js';
+import { updateHud } from './hud.js';
 
 export function tryJump() {
   const { me } = state;
+  const isAcrobat = state.myStyle === 'acrobat';
+  const jumpMult = isAcrobat ? 1.12 : 1;
+
   if (me.web) {
     me.web = null;
-    me.vy = Math.min(me.vy, -320);
+    me.vy = Math.min(me.vy, -320 * jumpMult);
     return;
   }
   if (me.onGround || me.climbing) {
-    me.vy = JUMP_SPEED;
+    me.vy = JUMP_SPEED * jumpMult;
     me.onGround = false;
     me.climbing = false;
+    me.jumpsLeft = isAcrobat ? 1 : 0;
+  } else if (isAcrobat && me.jumpsLeft > 0) {
+    // Acrobat mid-air double jump!
+    me.vy = JUMP_SPEED * 1.05;
+    me.jumpsLeft -= 1;
+    state.particles.push({ x: me.x, y: me.y + 18, vx: -60, vy: 20, r: 4, color: '#6366f1', life: 0.25, maxLife: 0.25 });
+    state.particles.push({ x: me.x, y: me.y + 18, vx: 60, vy: 20, r: 4, color: '#6366f1', life: 0.25, maxLife: 0.25 });
   }
 }
 
@@ -49,9 +60,14 @@ export function tryMelee(emitMeleeHit) {
   const { me, players, myId, myTeam } = state;
   if (!state.joined || me.hp <= 0 || me.attackCooldown > 0) return;
 
+  const style = state.myStyle || 'striker';
   me.attacking = true;
+  me.comboStep = ((me.comboStep || 0) + 1) % 3;
   me.attackTimer = 0.18;
-  me.attackCooldown = 0.38;
+  me.attackCooldown = style === 'striker' ? 0.26 : 0.38;
+
+  const reach = style === 'striker' ? 76 : 68;
+  const kbMult = style === 'sentinel' ? 1.3 : 1;
 
   // Hit any alive enemy within melee range (no friendly fire)
   const enemies = Object.values(players).filter(p => p.id !== myId && p.team !== myTeam && p.hp > 0);
@@ -60,17 +76,17 @@ export function tryMelee(emitMeleeHit) {
     const dy = opp.y - me.y;
     const dist = Math.hypot(dx, dy);
 
-    if (dist < 68) {
+    if (dist < reach) {
       const speed = Math.hypot(me.vx, me.vy);
-      const isSwingKick = Boolean(me.web) || speed > 280;
+      const isSwingKick = Boolean(me.web) || speed > 280 || (style === 'striker' && me.comboStep === 2);
       const damage = isSwingKick ? 18 : 11;
       const dir = dx >= 0 ? 1 : -1;
 
       emitMeleeHit({
         targetId: opp.id,
         damage,
-        kx: dir * (isSwingKick ? 420 : 250),
-        ky: isSwingKick ? -280 : -180,
+        kx: dir * (isSwingKick ? 420 : 250) * kbMult,
+        ky: (isSwingKick ? -280 : -180) * kbMult,
         isSwingKick
       });
     }
@@ -84,31 +100,75 @@ export function tryWebShot(emitFireWebShot) {
   if (!state.joined || me.hp <= 0) return;
   // Strictly one active bullet at a time per player + reload gap
   if (me.webShotCooldown > 0 || webProjectiles.some(p => p.fromMe)) return;
-  me.webShotCooldown = BOW_RELOAD_TIME;
+  const reloadTime = state.myStyle === 'bender' ? 0.32 : BOW_RELOAD_TIME;
+  me.webShotCooldown = reloadTime;
   me.reloadProgress = 0;
   me.bowRelease = 1;
 
   const angle = Math.atan2(mouse.y - me.y, mouse.x - me.x);
-  const speed = 1250;
+  const el = state.myElement || 'fire';
+  const speedMap = { fire: 1280, water: 1120, earth: 980, air: 1520 };
+  const speed = speedMap[el] || 1250;
   const proj = {
     x: me.x + Math.cos(angle) * 20,
     y: me.y + Math.sin(angle) * 20,
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
+    element: el,
     life: 1.0
   };
   webProjectiles.push({ ...proj, fromMe: true });
   emitFireWebShot(proj);
 }
 
-// Special ability: automatically fires 4 arrows at once in a spread when Power reaches 40/40
-export function fireQuadSpecial(emitFireWebShot) {
+// Q Elemental Skill (4s cooldown): unique per element
+export function tryElementalSkill(emitElementalSkill) {
+  const { me, mouse, players, myId, myTeam } = state;
+  if (!state.joined || me.hp <= 0 || state.phase !== 'playing' || me.skillCooldown > 0) return;
+
+  const el = state.myElement || 'fire';
+  me.skillCooldown = state.myStyle === 'bender' ? 3.0 : 4.0;
+  updateHud();
+
+  if (el === 'fire') {
+    // Flame Burst: close-range AoE blast around player
+    const enemies = Object.values(players).filter(
+      p => p.id !== myId && p.team !== myTeam && p.hp > 0 && Math.hypot(p.x - me.x, p.y - me.y) < 120
+    );
+    emitElementalSkill({ element: 'fire', x: me.x, y: me.y, targetIds: enemies.map(e => e.id) });
+  } else if (el === 'water') {
+    // Tidal Surge: fluid dash toward cursor + self-heal
+    const ang = Math.atan2(mouse.y - me.y, mouse.x - me.x);
+    me.vx = Math.cos(ang) * 520;
+    me.vy = Math.sin(ang) * 340 - 100;
+    me.onGround = false;
+    emitElementalSkill({ element: 'water', x: me.x, y: me.y });
+  } else if (el === 'earth') {
+    // Rock Wall: raise a 3-cell tall solid Excel wall near cursor (clamped to arena)
+    const wx = Math.max(HEADER_W + 24, Math.min(WORLD_W - 88, mouse.x - 32));
+    const wy = Math.max(HEADER_H + 10, Math.min(WORLD_H - 63, mouse.y - 31));
+    emitElementalSkill({ element: 'earth', x: wx, y: wy, wall: { x: wx, y: wy, w: 64, h: 63 } });
+  } else if (el === 'air') {
+    // Wind Dash: high-speed aerial propulsion toward cursor
+    const ang = Math.atan2(mouse.y - me.y, mouse.x - me.x);
+    me.vx = Math.cos(ang) * 760;
+    me.vy = Math.sin(ang) * 560 - 120;
+    me.onGround = false;
+    me.climbing = false;
+    emitElementalSkill({ element: 'air', x: me.x, y: me.y });
+  }
+}
+
+// Special ability: automatically triggers when Power reaches 40/40
+export function fireQuadSpecial(emitFireWebShot, emitSelfHeal) {
   const { me, mouse, webProjectiles, hitEffects } = state;
   if (!state.joined || me.hp <= 0 || state.phase !== 'playing') return;
 
+  const el = state.myElement || 'fire';
   const baseAngle = Math.atan2(mouse.y - me.y, mouse.x - me.x);
   const offsets = [-0.15, -0.05, 0.05, 0.15];
-  const speed = 1300;
+  const speedMap = { fire: 1350, water: 1200, earth: 1080, air: 1580 };
+  const speed = speedMap[el] || 1300;
   me.bowRelease = 1;
 
   for (const offset of offsets) {
@@ -118,13 +178,25 @@ export function fireQuadSpecial(emitFireWebShot) {
       y: me.y + Math.sin(angle) * 20,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
+      element: el,
       life: 1.0
     };
     webProjectiles.push({ ...proj, fromMe: true });
     emitFireWebShot(proj);
   }
 
-  hitEffects.push({ x: me.x, y: me.y - 16, text: '⚡ QUAD SHOT!', life: 0.9, color: '#d97706' });
+  if (el === 'fire') {
+    me.fireFlowUntil = performance.now() + 4000;
+    hitEffects.push({ x: me.x, y: me.y - 16, text: '🔥 FIRE FLOW!', life: 1.0, color: '#ea580c' });
+  } else if (el === 'water') {
+    if (emitSelfHeal) emitSelfHeal(15);
+    hitEffects.push({ x: me.x, y: me.y - 16, text: '💧 TSUNAMI!', life: 1.0, color: '#0284c7' });
+  } else if (el === 'earth') {
+    hitEffects.push({ x: me.x, y: me.y - 16, text: '🪨 TECTONIC SLAM!', life: 1.0, color: '#854d0e' });
+  } else {
+    me.vy = Math.min(me.vy, -360);
+    hitEffects.push({ x: me.x, y: me.y - 16, text: '💨 CYCLONE!', life: 1.0, color: '#0d9488' });
+  }
 }
 
 export function updatePhysics(dt, net) {
@@ -137,13 +209,25 @@ export function updatePhysics(dt, net) {
   const { me, keys, players, myId, myTeam, webProjectiles, hitEffects } = state;
   if (me.hp <= 0) return;
   const isWebbed = performance.now() < me.webbedUntil;
-  const speedMult = isWebbed ? 0.45 : 1;
+  const isFireFlow = performance.now() < (me.fireFlowUntil || 0);
+  const styleSpeed = state.myStyle === 'acrobat' ? 1.12 : 1;
+  const speedMult = (isWebbed ? 0.45 : 1) * (isFireFlow ? 1.25 : 1) * styleSpeed;
+
+  if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 28);
+  if (me.hitFlash > 0) me.hitFlash = Math.max(0, me.hitFlash - dt);
+  for (const p of Object.values(players)) {
+    if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
+  }
 
   if (me.attackTimer > 0) {
     me.attackTimer -= dt;
     if (me.attackTimer <= 0) me.attacking = false;
   }
   if (me.attackCooldown > 0) me.attackCooldown -= dt;
+  if (me.skillCooldown > 0) {
+    me.skillCooldown = Math.max(0, me.skillCooldown - dt);
+    updateHud();
+  }
   if (me.webShotCooldown > 0) {
     me.webShotCooldown = Math.max(0, me.webShotCooldown - dt);
     me.reloadProgress = 1 - me.webShotCooldown / BOW_RELOAD_TIME;
@@ -264,7 +348,43 @@ export function updatePhysics(dt, net) {
     me.onGround = true;
   }
 
-  // Projectiles (hit any alive enemy on the opposite team)
+  // Expire temporary Earth Rock Walls & collide local player with them
+  const nowMs = Date.now();
+  for (let i = state.rockWalls.length - 1; i >= 0; i--) {
+    const w = state.rockWalls[i];
+    if (nowMs >= w.expiresAt) {
+      state.rockWalls.splice(i, 1);
+      continue;
+    }
+    if (
+      me.x + PLAYER_R > w.x &&
+      me.x - PLAYER_R < w.x + w.w &&
+      me.y + PLAYER_HALF_H > w.y &&
+      me.y - PLAYER_HALF_H < w.y + w.h
+    ) {
+      const overlapLeft = (me.x + PLAYER_R) - w.x;
+      const overlapRight = (w.x + w.w) - (me.x - PLAYER_R);
+      const overlapTop = (me.y + PLAYER_HALF_H) - w.y;
+      const overlapBottom = (w.y + w.h) - (me.y - PLAYER_HALF_H);
+      const minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+      if (minOverlap === overlapTop && me.vy >= 0) {
+        me.y = w.y - PLAYER_HALF_H;
+        me.vy = 0;
+        me.onGround = true;
+      } else if (minOverlap === overlapBottom && me.vy < 0) {
+        me.y = w.y + w.h + PLAYER_HALF_H;
+        me.vy = 0;
+      } else if (minOverlap === overlapLeft) {
+        me.x = w.x - PLAYER_R;
+        me.vx = 0;
+      } else {
+        me.x = w.x + w.w + PLAYER_R;
+        me.vx = 0;
+      }
+    }
+  }
+
+  // Projectiles (hit any alive enemy on the opposite team or Rock Wall)
   const enemies = Object.values(players).filter(p => p.id !== myId && p.team !== myTeam && p.hp > 0);
   for (let i = webProjectiles.length - 1; i >= 0; i--) {
     const p = webProjectiles[i];
@@ -272,12 +392,41 @@ export function updatePhysics(dt, net) {
     p.y += p.vy * dt;
     p.life -= dt;
 
+    // Elemental trail particle
+    if (Math.random() < 0.65) {
+      const pColors = { fire: '#fb923c', water: '#38bdf8', earth: '#a8a29e', air: '#5eead4' };
+      state.particles.push({
+        x: p.x,
+        y: p.y,
+        vx: (Math.random() - 0.5) * 40,
+        vy: (Math.random() - 0.5) * 40,
+        r: 2.6,
+        color: pColors[p.element || 'fire'] || '#fb923c',
+        life: 0.2,
+        maxLife: 0.2
+      });
+    }
+
     let remove = p.life <= 0 || p.x < HEADER_W || p.x > WORLD_W || p.y < HEADER_H || p.y > WORLD_H;
+
+    // Blocked by Earth Rock Walls
+    if (!remove) {
+      for (const w of state.rockWalls) {
+        if (p.x >= w.x && p.x <= w.x + w.w && p.y >= w.y && p.y <= w.y + w.h) {
+          remove = true;
+          break;
+        }
+      }
+    }
 
     if (!remove && p.fromMe) {
       for (const opp of enemies) {
         if (Math.hypot(p.x - opp.x, p.y - opp.y) < PLAYER_R + 8) {
-          net.emitWebShotHit(opp.id);
+          const el = p.element || state.myElement || 'fire';
+          const dir = p.vx >= 0 ? 1 : -1;
+          const kx = el === 'earth' ? dir * 280 : el === 'air' ? dir * 220 : 0;
+          const ky = el === 'earth' ? -160 : el === 'air' ? -140 : 0;
+          net.emitWebShotHit({ targetId: opp.id, element: el, kx, ky });
           remove = true;
           break;
         }
@@ -285,6 +434,21 @@ export function updatePhysics(dt, net) {
     }
 
     if (remove) webProjectiles.splice(i, 1);
+  }
+
+  // Elemental AoE / skill visual effects
+  for (let i = state.elementalFx.length - 1; i >= 0; i--) {
+    state.elementalFx[i].life -= dt;
+    if (state.elementalFx[i].life <= 0) state.elementalFx.splice(i, 1);
+  }
+
+  // Particles
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) state.particles.splice(i, 1);
   }
 
   // Floating damage text
@@ -304,6 +468,7 @@ export function updatePhysics(dt, net) {
       web: me.web,
       wallCling: me.climbing ? 1 : 0,
       attacking: me.attacking,
+      comboStep: me.comboStep || 0,
       bowPull: me.bowPull,
       bowRelease: me.bowRelease,
       reloadProgress: me.reloadProgress

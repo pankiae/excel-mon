@@ -43,9 +43,63 @@ export function createNetwork() {
   const countdownBar = document.getElementById('countdown-bar');
   const countdownNum = document.getElementById('countdown-num');
   const joinErrorEl = document.getElementById('join-error');
+  const elementPicker = document.getElementById('element-picker');
+  const elementDescEl = document.getElementById('element-desc');
+  const stylePicker = document.getElementById('style-picker');
+  const styleDescEl = document.getElementById('style-desc');
+
+  const ELEMENT_META = {
+    fire: { icon: '🔥', desc: 'Fireball (12 dmg) · Q: Flame Burst AoE · Ult: Fire Flow Barrage' },
+    water: { icon: '💧', desc: 'Water Stream (9 dmg + slow) · Q: Tidal Surge (+10 HP) · Ult: Tsunami Fan (+15 HP)' },
+    earth: { icon: '🪨', desc: 'Boulder (14 dmg + knockback) · Q: Rock Wall (5s) · Ult: Tectonic Slam' },
+    air: { icon: '💨', desc: 'Wind Blade (8 dmg, ultra-fast) · Q: Wind Dash · Ult: Cyclone Burst' }
+  };
+
+  const STYLE_META = {
+    striker: { icon: '🥋', desc: 'Striker: Fast 3-hit melee combos & extended reach' },
+    acrobat: { icon: '⚡', desc: 'Acrobat: Mid-air double jump, +12% speed & spinning air kicks' },
+    sentinel: { icon: '🛡️', desc: 'Sentinel: -20% incoming damage & heavy knockback slams' },
+    bender: { icon: '🎯', desc: 'Bender: Faster elemental shots & 3s Q skill cooldown' }
+  };
 
   let chosenName = '';
+  let chosenElement = 'fire';
+  let chosenStyle = 'striker';
   let roomMode = 'create'; // 'create' | 'join'
+
+  if (elementPicker) {
+    elementPicker.addEventListener('click', (e) => {
+      const btn = e.target.closest('.el-btn');
+      if (!btn) return;
+      const el = btn.dataset.element;
+      if (!ELEMENT_META[el]) return;
+      chosenElement = el;
+      state.myElement = el;
+      elementPicker.querySelectorAll('.el-btn').forEach(b => b.classList.toggle('active', b === btn));
+      if (elementDescEl) elementDescEl.textContent = ELEMENT_META[el].desc;
+      if (state.joined) {
+        socket.emit('setElement', { element: el });
+      }
+      updateHud();
+    });
+  }
+
+  if (stylePicker) {
+    stylePicker.addEventListener('click', (e) => {
+      const btn = e.target.closest('.style-btn');
+      if (!btn) return;
+      const st = btn.dataset.style;
+      if (!STYLE_META[st]) return;
+      chosenStyle = st;
+      state.myStyle = st;
+      stylePicker.querySelectorAll('.style-btn').forEach(b => b.classList.toggle('active', b === btn));
+      if (styleDescEl) styleDescEl.textContent = STYLE_META[st].desc;
+      if (state.joined) {
+        socket.emit('setStyle', { style: st });
+      }
+      updateHud();
+    });
+  }
 
   // Step 1: 7-character name input (spaces included)
   nameInput.addEventListener('input', () => {
@@ -157,7 +211,11 @@ export function createNetwork() {
 
           const nameSpan = document.createElement('span');
           nameSpan.className = 'slot-player-name';
-          nameSpan.textContent = occupant.id === hostId ? `👑 ${occupant.name}` : occupant.name;
+          const elIcon = (ELEMENT_META[occupant.element] || ELEMENT_META.fire).icon;
+          const stIcon = (STYLE_META[occupant.style] || STYLE_META.striker).icon;
+          nameSpan.textContent = occupant.id === hostId
+            ? `👑 ${elIcon}${stIcon} ${occupant.name}`
+            : `${elIcon}${stIcon} ${occupant.name}`;
 
           const badge = document.createElement('span');
           badge.className = `ready-badge ${occupant.ready ? 'is-ready' : 'not-ready'}`;
@@ -174,7 +232,7 @@ export function createNetwork() {
           box.addEventListener('click', () => {
             if (!chosenName) return;
             joinErrorEl.textContent = '';
-            socket.emit('joinRoom', { roomId, name: chosenName, team: teamKey, slotIndex: i });
+            socket.emit('joinRoom', { roomId, name: chosenName, team: teamKey, slotIndex: i, element: chosenElement, style: chosenStyle });
           });
         }
         container.appendChild(box);
@@ -254,11 +312,13 @@ export function createNetwork() {
     }
   });
 
-  socket.on('init', ({ id, name, team, roomState }) => {
+  socket.on('init', ({ id, name, team, element, style, roomState }) => {
     state.joined = true;
     state.myId = id;
     state.myName = name;
     state.myTeam = team;
+    state.myElement = element || chosenElement || 'fire';
+    state.myStyle = style || chosenStyle || 'striker';
 
     syncRoomState(roomState);
     const p = roomState.players[id];
@@ -316,7 +376,10 @@ export function createNetwork() {
     state.me.power = Math.min(40, (state.me.power || 0) + 10);
     if (state.me.power >= 40) {
       state.me.power = 0;
-      fireQuadSpecial((proj) => socket.emit('fireWebShot', proj));
+      fireQuadSpecial(
+        (proj) => socket.emit('fireWebShot', proj),
+        (amount) => socket.emit('selfHeal', { amount })
+      );
     }
     updateHud();
   }
@@ -329,13 +392,16 @@ export function createNetwork() {
       state.me.vx += kx;
       state.me.vy += ky;
       state.me.web = null;
+      state.screenShake = Math.max(state.screenShake, damage >= 14 ? 8 : 4);
     }
     if (attackerId === state.myId) {
       gainPowerOnHit();
+      state.screenShake = Math.max(state.screenShake, 3);
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
     if (t) {
-      state.hitEffects.push({ x: t.x, y: t.y, text: `-${damage}`, life: 0.6, color: '#d93025' });
+      t.hitFlash = 0.16;
+      state.hitEffects.push({ x: t.x, y: t.y, text: `-${damage}`, life: 0.65, color: '#d93025' });
     }
     updateHud();
   });
@@ -344,22 +410,37 @@ export function createNetwork() {
     state.webProjectiles.push({ ...proj, fromMe: false });
   });
 
-  socket.on('webbed', ({ attackerId, targetId, damage, targetHp, durationMs, formula }) => {
+  socket.on('webbed', ({ attackerId, targetId, element, damage, kx, ky, targetHp, durationMs, formula }) => {
     if (!state.bossMode) setFormula(formula);
     if (state.players[targetId]) state.players[targetId].hp = targetHp;
     if (targetId === state.myId) {
       state.me.hp = targetHp;
-      state.me.webbedUntil = performance.now() + durationMs;
-      state.me.vx *= 0.3;
+      if (durationMs > 0) {
+        state.me.webbedUntil = performance.now() + durationMs;
+        state.me.vx *= 0.4;
+      }
+      if (kx) state.me.vx += kx;
+      if (ky) state.me.vy += ky;
     }
     if (attackerId === state.myId) {
       gainPowerOnHit();
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
     if (t) {
-      state.hitEffects.push({ x: t.x, y: t.y, text: `-${damage}`, life: 0.7, color: '#1a73e8' });
+      const elColors = { fire: '#ea580c', water: '#0284c7', earth: '#854d0e', air: '#0d9488' };
+      state.hitEffects.push({ x: t.x, y: t.y, text: `-${damage}`, life: 0.7, color: elColors[element] || '#1a73e8' });
     }
     updateHud();
+  });
+
+  socket.on('rockWallSpawned', ({ wall, formula }) => {
+    if (!state.bossMode && formula) setFormula(formula);
+    state.rockWalls.push(wall);
+  });
+
+  socket.on('elementalFx', ({ type, x, y, color, formula }) => {
+    if (!state.bossMode && formula) setFormula(formula);
+    state.elementalFx.push({ type, x, y, color, life: 0.45, maxLife: 0.45 });
   });
 
   socket.on('healed', ({ targetId, amount, targetHp }) => {
@@ -385,6 +466,8 @@ export function createNetwork() {
 
   socket.on('roundStart', (roomState) => {
     state.roundOver = false;
+    state.rockWalls = [];
+    state.elementalFx = [];
     hideBanner();
     syncRoomState(roomState);
     const p = state.players[state.myId];
@@ -406,6 +489,8 @@ export function createNetwork() {
     emitPlayerState: (payload) => socket.emit('playerState', payload),
     emitMeleeHit: (payload) => socket.emit('meleeHit', payload),
     emitFireWebShot: (proj) => socket.emit('fireWebShot', proj),
-    emitWebShotHit: (targetId) => socket.emit('webShotHit', { targetId })
+    emitWebShotHit: (payload) => socket.emit('webShotHit', payload),
+    emitElementalSkill: (payload) => socket.emit('elementalSkill', payload),
+    emitSelfHeal: (amount) => socket.emit('selfHeal', { amount })
   };
 }
