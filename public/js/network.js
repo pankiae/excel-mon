@@ -399,7 +399,7 @@ export function createNetwork() {
       state.screenShake = Math.max(state.screenShake, 3);
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
-    if (t) {
+    if (t && !document.hidden) {
       t.hitFlash = 0.16;
       state.hitEffects.push({ x: t.x, y: t.y, text: `-${damage}`, life: 0.65, color: '#d93025' });
     }
@@ -407,6 +407,7 @@ export function createNetwork() {
   });
 
   socket.on('opponentWebShot', (proj) => {
+    if (document.hidden) return;
     state.webProjectiles.push({ ...proj, fromMe: false });
   });
 
@@ -426,7 +427,7 @@ export function createNetwork() {
       gainPowerOnHit();
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
-    if (t) {
+    if (t && !document.hidden) {
       const elColors = { fire: '#ea580c', water: '#0284c7', earth: '#854d0e', air: '#0d9488' };
       state.hitEffects.push({ x: t.x, y: t.y, text: `-${damage}`, life: 0.7, color: elColors[element] || '#1a73e8' });
     }
@@ -436,6 +437,7 @@ export function createNetwork() {
   socket.on('rockWallSpawned', ({ wall, formula }) => {
     if (!state.bossMode && formula) setFormula(formula);
     state.rockWalls.push(wall);
+    if (document.hidden) return;
     // Dirt eruption burst particles
     for (let i = 0; i < 8; i++) {
       state.particles.push({
@@ -453,6 +455,7 @@ export function createNetwork() {
 
   socket.on('cycloneSpawned', ({ cyclone, formula }) => {
     if (!state.bossMode && formula) setFormula(formula);
+    if (document.hidden) return;
     state.cyclones.push({ ...cyclone, hitIds: new Set() });
   });
 
@@ -467,13 +470,13 @@ export function createNetwork() {
       state.me.hp = targetHp;
       state.me.spunUntil = now + durationMs;
       state.me.vy = -180;
-      state.screenShake = Math.max(state.screenShake, 6);
+      if (!document.hidden) state.screenShake = Math.max(state.screenShake, 6);
     }
     if (attackerId === state.myId) {
       gainPowerOnHit();
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
-    if (t) {
+    if (t && !document.hidden) {
       state.hitEffects.push({ x: t.x, y: t.y, text: `🌀 SPIN 3s! -${damage}`, life: 0.9, color: '#0d9488' });
     }
     updateHud();
@@ -481,11 +484,13 @@ export function createNetwork() {
 
   socket.on('lavaBallSpawned', ({ ball, formula }) => {
     if (!state.bossMode && formula) setFormula(formula);
+    if (document.hidden) return;
     state.lavaBalls.push(ball);
   });
 
   socket.on('elementalFx', ({ type, x, y, color, formula }) => {
     if (!state.bossMode && formula) setFormula(formula);
+    if (document.hidden) return;
     state.elementalFx.push({ type, x, y, color, life: 0.45, maxLife: 0.45 });
   });
 
@@ -495,10 +500,35 @@ export function createNetwork() {
       state.me.hp = targetHp;
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
-    if (t) {
+    if (t && !document.hidden) {
       state.hitEffects.push({ x: t.x, y: t.y, text: `+${amount}`, life: 0.7, color: '#16a34a' });
     }
     updateHud();
+  });
+
+  // When returning to a backgrounded tab, drop stale visuals and snap directly to latest server state
+  socket.on('fullSync', (roomState) => {
+    state.webProjectiles = [];
+    state.hitEffects = [];
+    state.elementalFx = [];
+    state.particles = [];
+    state.lavaBalls = [];
+    state.lavaPools = [];
+    state.cyclones = [];
+    state.screenShake = 0;
+    state.rockWalls = roomState.rockWalls || [];
+    syncRoomState(roomState);
+    const p = state.players[state.myId];
+    if (p) {
+      state.me.hp = p.hp;
+    }
+    updateHud();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.joined) {
+      socket.emit('requestSync');
+    }
   });
 
   socket.on('roundEnd', ({ winnerTeam, scores, formula }) => {

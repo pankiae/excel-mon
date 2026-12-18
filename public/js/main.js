@@ -14,7 +14,18 @@ renderer.resizeCanvas();
 bindInput(canvas, net);
 
 let lastTime = performance.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    lastTime = performance.now();
+  }
+});
+
 function loop(now) {
+  if (document.hidden) {
+    lastTime = now;
+    requestAnimationFrame(loop);
+    return;
+  }
   const dt = Math.min(0.033, (now - lastTime) / 1000);
   lastTime = now;
 

@@ -473,6 +473,7 @@ function registerSocketHandlers(io) {
           spawnedAt: now,
           expiresAt: now + 5000
         };
+        room.rockWalls.push(wallObj);
         room.formula = `=MOUNTAIN_ROCK("${caster.name}")`;
         io.to(currentRoomId).emit('rockWallSpawned', { wall: wallObj, formula: room.formula });
       } else if (el === 'air') {
@@ -555,6 +556,12 @@ function registerSocketHandlers(io) {
       if (gained > 0) {
         io.to(currentRoomId).emit('healed', { targetId: socket.id, amount: gained, targetHp: p.hp });
       }
+    });
+
+    socket.on('requestSync', () => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room) return;
+      socket.emit('fullSync', getPublicRoomState(room));
     });
 
     socket.on('disconnect', () => {
