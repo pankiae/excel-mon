@@ -185,46 +185,6 @@ export function tryElementalSkill(emitElementalSkill) {
   }
 }
 
-// Special ability: automatically triggers when Power reaches 40/40
-export function fireQuadSpecial(emitFireWebShot, emitSelfHeal) {
-  const { me, mouse, webProjectiles, hitEffects } = state;
-  if (!state.joined || me.hp <= 0 || state.phase !== 'playing') return;
-
-  const el = state.myElement || 'fire';
-  const baseAngle = Math.atan2(mouse.y - me.y, mouse.x - me.x);
-  const offsets = [-0.15, -0.05, 0.05, 0.15];
-  const speedMap = { fire: 1350, water: 1200, earth: 1080, air: 1580 };
-  const speed = speedMap[el] || 1300;
-  me.bowRelease = 1;
-
-  for (const offset of offsets) {
-    const angle = baseAngle + offset;
-    const proj = {
-      x: me.x + Math.cos(angle) * 20,
-      y: me.y + Math.sin(angle) * 20,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      element: el,
-      life: 1.0
-    };
-    webProjectiles.push({ ...proj, fromMe: true });
-    emitFireWebShot(proj);
-  }
-
-  if (el === 'fire') {
-    me.fireFlowUntil = performance.now() + 4000;
-    hitEffects.push({ x: me.x, y: me.y - 16, text: '🔥 FIRE FLOW!', life: 1.0, color: '#ea580c' });
-  } else if (el === 'water') {
-    if (emitSelfHeal) emitSelfHeal(15);
-    hitEffects.push({ x: me.x, y: me.y - 16, text: '💧 TSUNAMI!', life: 1.0, color: '#0284c7' });
-  } else if (el === 'earth') {
-    hitEffects.push({ x: me.x, y: me.y - 16, text: '🪨 TECTONIC SLAM!', life: 1.0, color: '#854d0e' });
-  } else {
-    me.vy = Math.min(me.vy, -360);
-    hitEffects.push({ x: me.x, y: me.y - 16, text: '💨 CYCLONE!', life: 1.0, color: '#0d9488' });
-  }
-}
-
 export function updatePhysics(dt, net) {
   if (state.phase === 'intro') {
     state.introProgress = Math.min(1, state.introProgress + dt / 1.8);

@@ -9,8 +9,6 @@ const myHpTextEl = document.getElementById('my-hp-text');
 const myStyleBadgeEl = document.getElementById('my-style-badge');
 const qSkillPillEl = document.getElementById('q-skill-pill');
 const qSkillLabelEl = document.getElementById('q-skill-label');
-const myPowerEl = document.getElementById('my-power');
-const myPowerTextEl = document.getElementById('my-power-text');
 const p1ScoreEl = document.getElementById('p1-score');
 const p2ScoreEl = document.getElementById('p2-score');
 const roundLabelEl = document.getElementById('round-label');
@@ -68,10 +66,6 @@ export function updateHud() {
     qSkillPillEl.classList.toggle('ready', isReady);
     qSkillLabelEl.textContent = isReady ? `${elIcon} READY` : `${elIcon} ${cd.toFixed(1)}s`;
   }
-
-  const power = Math.max(0, Math.min(40, Math.round(state.me.power || 0)));
-  if (myPowerEl) myPowerEl.style.width = `${(power / 40) * 100}%`;
-  if (myPowerTextEl) myPowerTextEl.textContent = `${power}/40`;
 }
 
 export function setScores(scores) {

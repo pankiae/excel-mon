@@ -1,5 +1,4 @@
 import { state } from './state.js';
-import { fireQuadSpecial } from './physics.js';
 import {
   updateHud,
   setScores,
@@ -372,18 +371,6 @@ export function createNetwork() {
     }
   });
 
-  function gainPowerOnHit() {
-    state.me.power = Math.min(40, (state.me.power || 0) + 10);
-    if (state.me.power >= 40) {
-      state.me.power = 0;
-      fireQuadSpecial(
-        (proj) => socket.emit('fireWebShot', proj),
-        (amount) => socket.emit('selfHeal', { amount })
-      );
-    }
-    updateHud();
-  }
-
   socket.on('hitApplied', ({ attackerId, targetId, damage, kx, ky, targetHp, formula }) => {
     if (!state.bossMode) setFormula(formula);
     if (state.players[targetId]) state.players[targetId].hp = targetHp;
@@ -395,7 +382,6 @@ export function createNetwork() {
       state.screenShake = Math.max(state.screenShake, damage >= 14 ? 8 : 4);
     }
     if (attackerId === state.myId) {
-      gainPowerOnHit();
       state.screenShake = Math.max(state.screenShake, 3);
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
@@ -422,9 +408,6 @@ export function createNetwork() {
       }
       if (kx) state.me.vx += kx;
       if (ky) state.me.vy += ky;
-    }
-    if (attackerId === state.myId) {
-      gainPowerOnHit();
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
     if (t && !document.hidden) {
@@ -471,9 +454,6 @@ export function createNetwork() {
       state.me.spunUntil = now + durationMs;
       state.me.vy = -180;
       if (!document.hidden) state.screenShake = Math.max(state.screenShake, 6);
-    }
-    if (attackerId === state.myId) {
-      gainPowerOnHit();
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
     if (t && !document.hidden) {
