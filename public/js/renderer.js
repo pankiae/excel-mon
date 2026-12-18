@@ -76,13 +76,35 @@ export function createRenderer(canvas, viewport) {
       ctx.rotate(t * 16);
       ctx.translate(-p.x, -p.y);
     }
-    const drawColor = (p.hitFlash && p.hitFlash > 0) ? '#ffffff' : color;
+    const drawColor = (p.hitFlash && p.hitFlash > 0)
+      ? '#ffffff'
+      : (el === 'fire' ? '#f97316' : color);
     const baseLineW = style === 'sentinel' ? 5.0 : 4.2;
     ctx.strokeStyle = drawColor;
     ctx.fillStyle = drawColor;
     ctx.lineWidth = baseLineW;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+
+    // Fantastic Four "Human Torch" blazing full-body glow & rising ember sparks
+    if (el === 'fire') {
+      ctx.shadowColor = '#f97316';
+      ctx.shadowBlur = 14;
+
+      // Subtle rising ember sparks drifting off the body
+      ctx.save();
+      ctx.shadowBlur = 0;
+      for (let e = 0; e < 5; e++) {
+        const eu = (t * 2.4 + e * 0.2) % 1;
+        const ex = p.x + Math.sin(t * 8 + e * 2.6) * 9 - vx * 0.02 * eu;
+        const ey = feetY - eu * 48;
+        ctx.fillStyle = e % 2 === 0 ? `rgba(253, 224, 71, ${1 - eu})` : `rgba(249, 115, 22, ${1 - eu})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 1.9 * (1 - eu * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     // --- BACK-LAYER STYLE & ELEMENTAL AURAS ---
     if (style === 'bender') {
@@ -261,34 +283,38 @@ export function createRenderer(canvas, viewport) {
       drawLimb(hipX, hipY, hipX - 6, hipY + 9, hipX - 8, feetY);
     }
 
-    // Iconic Alan Becker hollow-ring head (The Second Coming / Chosen One style)
+    // Iconic Alan Becker hollow-ring head (or blazing Human Torch head for Fire)
     ctx.beginPath();
     ctx.arc(headX, headY, headR, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
+    if (el === 'fire') {
+      const headGrad = ctx.createRadialGradient(headX, headY, 1, headX, headY, headR);
+      headGrad.addColorStop(0, '#fff7ed');
+      headGrad.addColorStop(0.55, '#fb923c');
+      headGrad.addColorStop(1, '#ea580c');
+      ctx.fillStyle = headGrad;
+    } else {
+      ctx.fillStyle = '#ffffff';
+    }
     ctx.fill();
     ctx.stroke();
 
     // --- FRONT-LAYER ELEMENTAL & FIGHTING STYLE GEAR ---
     if (el === 'fire') {
-      // Fire: flickering flame crown / fiery hair spikes on head
+      // Sleek Human Torch vertical flame wisps rising smoothly off the head (no jagged crown)
       ctx.save();
-      const f1 = Math.sin(t * 18) * 2;
-      const f2 = Math.cos(t * 15) * 2;
-      ctx.fillStyle = '#ea580c';
-      ctx.beginPath();
-      ctx.moveTo(headX - 5, headY - headR + 1);
-      ctx.lineTo(headX - 3, headY - headR - 7 + f1);
-      ctx.lineTo(headX, headY - headR - 3);
-      ctx.lineTo(headX + 1, headY - headR - 9 + f2);
-      ctx.lineTo(headX + 3.5, headY - headR - 3);
-      ctx.lineTo(headX + 5, headY - headR - 6 - f1);
-      ctx.lineTo(headX + 5.5, headY - headR + 1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(headX, headY - headR - 2, 2.4, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.shadowBlur = 0;
+      const trail = -Math.max(-8, Math.min(8, vx * 0.025));
+      for (let w = -1; w <= 1; w++) {
+        const sway = Math.sin(t * 16 + w * 1.8) * 2.5 + trail;
+        const h = w === 0 ? 11 : 7;
+        ctx.strokeStyle = w === 0 ? 'rgba(253, 224, 71, 0.85)' : 'rgba(234, 88, 12, 0.8)';
+        ctx.lineWidth = w === 0 ? 3 : 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(headX + w * 3.2, headY - headR + 1);
+        ctx.quadraticCurveTo(headX + w * 3.2 + sway * 0.5, headY - headR - h * 0.5, headX + w * 2 + sway, headY - headR - h);
+        ctx.stroke();
+      }
       ctx.restore();
     } else if (el === 'earth') {
       // Earth: chunky jagged stone shoulder armor
@@ -310,8 +336,8 @@ export function createRenderer(canvas, viewport) {
       ctx.restore();
     }
 
-    if (style === 'striker') {
-      // Striker: martial-arts headband with fluttering tails
+    if (style === 'striker' && el !== 'fire') {
+      // Striker: martial-arts headband with fluttering tails (skipped on Human Torch fire head)
       ctx.save();
       ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 2.2;
