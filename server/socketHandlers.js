@@ -568,8 +568,9 @@ function registerSocketHandlers(io) {
         attackerId: socket.id,
         targetId,
         damage: dmg,
-        kx: dir * 240,
-        ky: -90,
+        kx: dir * 320,
+        ky: -115,
+        slipMs: 1400,
         targetHp: target.hp,
         formula: room.formula
       });

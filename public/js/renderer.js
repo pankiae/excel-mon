@@ -71,10 +71,17 @@ export function createRenderer(canvas, viewport) {
     ctx.save();
     // If caught in an Air Cyclone, spin the fighter rapidly for 3s!
     const isSpun = p.spunUntil && performance.now() < p.spunUntil;
+    const isSlipping = p.slippingUntil && performance.now() < p.slippingUntil;
     if (isSpun) {
       ctx.translate(p.x, p.y);
       ctx.rotate(t * 16);
       ctx.translate(-p.x, -p.y);
+    } else if (isSlipping) {
+      // Classic wet-floor slip lean backward with wobble
+      const wobble = Math.sin(t * 22) * 0.1;
+      ctx.translate(p.x, feetY);
+      ctx.rotate(-dir * 0.34 + wobble);
+      ctx.translate(-p.x, -feetY);
     }
     const drawColor = (p.hitFlash && p.hitFlash > 0)
       ? '#ffffff'

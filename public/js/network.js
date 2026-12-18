@@ -371,14 +371,18 @@ export function createNetwork() {
     }
   });
 
-  socket.on('hitApplied', ({ attackerId, targetId, damage, kx, ky, targetHp, formula }) => {
+  socket.on('hitApplied', ({ attackerId, targetId, damage, kx, ky, slipMs, targetHp, formula }) => {
     if (!state.bossMode) setFormula(formula);
-    if (state.players[targetId]) state.players[targetId].hp = targetHp;
+    if (state.players[targetId]) {
+      state.players[targetId].hp = targetHp;
+      if (slipMs) state.players[targetId].slippingUntil = performance.now() + slipMs;
+    }
     if (targetId === state.myId) {
       state.me.hp = targetHp;
       state.me.vx += kx;
       state.me.vy += ky;
       state.me.web = null;
+      if (slipMs) state.me.slippingUntil = performance.now() + slipMs;
       state.screenShake = Math.max(state.screenShake, damage >= 14 ? 8 : 4);
     }
     if (attackerId === state.myId) {

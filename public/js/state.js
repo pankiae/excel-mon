@@ -49,6 +49,7 @@ export const state = {
     fireFlowUntil: 0,
     webbedUntil: 0,
     spunUntil: 0,
+    slippingUntil: 0,
     bowPull: 0,
     bowRelease: 0,
     reloadProgress: 1
