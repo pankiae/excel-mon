@@ -178,6 +178,23 @@ export function createRenderer(canvas, viewport) {
       ctx.shadowBlur = 10;
     }
 
+    // Target Team (Enemy) visual indicator: subtle reddish foot-ring & crimson rim glow
+    if (isOpponent) {
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+      ctx.strokeStyle = 'rgba(220, 38, 38, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(p.x, feetY + 1, 16, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.shadowColor = 'rgba(239, 68, 68, 0.9)';
+      ctx.shadowBlur = 12;
+    }
+
     // --- BACK-LAYER ELEMENTAL AURAS ---
     if (el === 'air') {
       // Air Man: 3-layered loose billowing Doctor Strange / tattered samurai cape
@@ -777,8 +794,8 @@ export function createRenderer(canvas, viewport) {
       ctx.fillRect(barX, barY, barW * hpPct, barH);
     }
 
-    // Subtle player label above head (or above health bar for opponent)
-    ctx.fillStyle = '#444444';
+    // Subtle player label above head (reddish crimson for enemy target team)
+    ctx.fillStyle = isOpponent ? '#dc2626' : '#334155';
     ctx.font = 'bold 10px Consolas, "Courier New", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
