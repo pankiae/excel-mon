@@ -395,24 +395,43 @@ export function createRenderer(canvas, viewport) {
 
     // Iconic Alan Becker hollow-ring head (or elemental head for Fire / Water / Earth)
     if (el === 'earth') {
-      // Faceted polygonal stone head (clean granite rock)
+      // Darker sculpted basalt/granite stone head with facet highlights & fierce eyes
       ctx.beginPath();
       for (let i = 0; i < 7; i++) {
         const a = (Math.PI * 2 * i) / 7 - Math.PI / 2;
-        const r = headR + (i % 2 === 0 ? 0.8 : -0.4);
+        const r = headR + (i % 2 === 0 ? 1.0 : -0.3);
         const hx = headX + Math.cos(a) * r;
         const hy = headY + Math.sin(a) * r;
         if (i === 0) ctx.moveTo(hx, hy);
         else ctx.lineTo(hx, hy);
       }
       ctx.closePath();
-      const headGrad = ctx.createRadialGradient(headX - 1.5, headY - 1.5, 1, headX, headY, headR + 1);
-      headGrad.addColorStop(0, '#e2e8f0');
-      headGrad.addColorStop(0.55, '#94a3b8');
-      headGrad.addColorStop(1, '#475569');
+      const headGrad = ctx.createRadialGradient(headX - 1.5, headY - 1.5, 1, headX, headY, headR + 1.5);
+      headGrad.addColorStop(0, '#94a3b8');
+      headGrad.addColorStop(0.5, '#475569');
+      headGrad.addColorStop(1, '#1e293b');
       ctx.fillStyle = headGrad;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
       ctx.fill();
       ctx.stroke();
+
+      // Subtle sunlit crown bevel & stone facet line
+      ctx.save();
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(headX - 3.5, headY - 4);
+      ctx.lineTo(headX, headY - 5.5);
+      ctx.lineTo(headX + 3, headY - 4.2);
+      ctx.stroke();
+
+      // Fierce glowing eyes facing movement direction
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(headX + dir * 2.2, headY - 0.8, 1.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     } else {
       ctx.beginPath();
       ctx.arc(headX, headY, headR, 0, Math.PI * 2);
