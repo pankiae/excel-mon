@@ -152,67 +152,129 @@ export function createRenderer(canvas, viewport) {
         ctx.restore();
       }
     } else if (el === 'air') {
-      // Living Wind ("Air Man"): airy misty glow, swirling wind rings at feet, and orbiting breeze specks
+      // Air Man: subtle airy glow (no circles at feet)
       ctx.shadowColor = '#cbd5e1';
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 10;
+    }
 
+    // --- BACK-LAYER ELEMENTAL AURAS ---
+    if (el === 'air') {
+      // Air Man: 3-layered loose billowing Doctor Strange / tattered samurai cape
       ctx.save();
       ctx.shadowBlur = 0;
-      // Swirling wind cushion rings beneath feet
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.75)';
-      ctx.lineWidth = 1.6;
+      const windPull = Math.min(38, 22 + Math.abs(vx) * 0.05);
+      const lift = Math.max(-12, Math.min(8, -vy * 0.025));
+      const w1 = Math.sin(t * 9.5) * 5;
+      const w2 = Math.cos(t * 11.5 + 1.1) * 5.5;
+      const w3 = Math.sin(t * 13.5 + 2.3) * 4.5;
+
+      // --- LAYER 1 (Back / Deep Shadow Layer: longest trailing tattered strips) ---
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.ellipse(p.x, feetY + 1, 13, 3.8, 0, (t * 8) % (Math.PI * 2), ((t * 8) % (Math.PI * 2)) + Math.PI * 1.4);
+      ctx.moveTo(shoulderX - dir * 3, shoulderY);
+      ctx.quadraticCurveTo(
+        shoulderX - dir * (windPull * 0.85),
+        shoulderY - 3 + w2 * 0.6 + lift,
+        shoulderX - dir * (windPull + 19),
+        shoulderY + 5 + w3 + lift
+      );
+      ctx.lineTo(shoulderX - dir * (windPull + 5), shoulderY + 12 + w2);
+      ctx.lineTo(shoulderX - dir * (windPull + 21), shoulderY + 19 + w1 + lift);
+      ctx.lineTo(shoulderX - dir * (windPull + 3), shoulderY + 21 + w3 * 0.8);
+      ctx.lineTo(shoulderX - dir * (windPull + 15), shoulderY + 28 + w2 + lift);
+      ctx.quadraticCurveTo(
+        shoulderX - dir * (windPull * 0.4),
+        shoulderY + 20 + w1 * 0.4,
+        shoulderX - dir * 5,
+        shoulderY + 7
+      );
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.9)';
+
+      // --- LAYER 2 (Middle Main Tattered Layer with ragged cutout holes) ---
+      const midGrad = ctx.createLinearGradient(shoulderX, shoulderY, shoulderX - dir * (windPull + 14), feetY);
+      midGrad.addColorStop(0, '#334155');
+      midGrad.addColorStop(0.55, '#475569');
+      midGrad.addColorStop(1, '#94a3b8');
+      ctx.fillStyle = midGrad;
+      ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 1.2;
+
       ctx.beginPath();
-      ctx.ellipse(p.x, feetY - 2, 9, 2.8, 0, (-t * 10) % (Math.PI * 2), ((-t * 10) % (Math.PI * 2)) + Math.PI * 1.2);
+      ctx.moveTo(shoulderX - dir * 2, shoulderY - 1);
+      ctx.quadraticCurveTo(
+        shoulderX - dir * (windPull * 0.72),
+        shoulderY - 5 + w1 * 0.7 + lift,
+        shoulderX - dir * (windPull + 13),
+        shoulderY + 1 + w2 + lift
+      );
+      ctx.lineTo(shoulderX - dir * (windPull + 1), shoulderY + 7 + w1);
+      ctx.lineTo(shoulderX - dir * (windPull + 15), shoulderY + 13 + w3 + lift);
+      ctx.lineTo(shoulderX - dir * (windPull - 2), shoulderY + 15 + w2 * 0.7);
+      ctx.lineTo(shoulderX - dir * (windPull + 10), shoulderY + 22 + w1 + lift);
+      ctx.quadraticCurveTo(
+        shoulderX - dir * (windPull * 0.34),
+        shoulderY + 15 + w2 * 0.4,
+        shoulderX - dir * 4,
+        shoulderY + 5
+      );
+      ctx.closePath();
+
+      // Ragged torn holes punched through the middle layer
+      const h1x = shoulderX - dir * (windPull * 0.54);
+      const h1y = shoulderY + 4.5 + w1 * 0.5 + lift * 0.5;
+      ctx.moveTo(h1x - 2.8, h1y);
+      ctx.lineTo(h1x, h1y - 2.4);
+      ctx.lineTo(h1x + 3.2, h1y - 0.4);
+      ctx.lineTo(h1x + 0.8, h1y + 2.5);
+      ctx.closePath();
+
+      const h2x = shoulderX - dir * (windPull * 0.78);
+      const h2y = shoulderY + 10.5 + w2 * 0.5 + lift * 0.6;
+      ctx.moveTo(h2x - 2.5, h2y - 0.5);
+      ctx.lineTo(h2x + 0.5, h2y - 2.8);
+      ctx.lineTo(h2x + 3, h2y + 0.8);
+      ctx.lineTo(h2x - 0.8, h2y + 2.2);
+      ctx.closePath();
+
+      ctx.fill('evenodd');
       ctx.stroke();
 
-      // Orbiting airy mist specks around body
-      for (let e = 0; e < 4; e++) {
-        const a = t * 6 + e * (Math.PI / 2);
-        const ex = p.x + Math.cos(a) * 14;
-        const ey = p.y - 2 + Math.sin(a * 1.5) * 12;
-        ctx.fillStyle = e % 2 === 0 ? 'rgba(241, 245, 249, 0.9)' : 'rgba(148, 163, 184, 0.75)';
-        ctx.beginPath();
-        ctx.arc(ex, ey, 1.7, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
+      // --- LAYER 3 (Top Shoulder Mantle & High Doctor Strange Collar) ---
+      const topGrad = ctx.createLinearGradient(shoulderX, shoulderY - 10, shoulderX - dir * (windPull * 0.65), shoulderY + 10);
+      topGrad.addColorStop(0, '#475569');
+      topGrad.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = topGrad;
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.2;
 
-    // --- BACK-LAYER STYLE & ELEMENTAL AURAS ---
-    if (style === 'bender') {
-      // Bender: floating elemental rune ring behind shoulders
-      const runeColors = { fire: '#ea580c', water: '#0284c7', earth: '#78716c', air: '#0d9488' };
-      ctx.save();
-      ctx.strokeStyle = runeColors[el] || '#ea580c';
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      ctx.arc(shoulderX, shoulderY + 2, 14, t * 2, t * 2 + Math.PI * 2);
+      ctx.moveTo(shoulderX - dir * 1, shoulderY - 2);
+      ctx.lineTo(shoulderX - dir * 6, shoulderY - 11);
+      ctx.lineTo(shoulderX - dir * 12, shoulderY - 7);
+      ctx.quadraticCurveTo(
+        shoulderX - dir * (windPull * 0.48),
+        shoulderY - 6 + w3 * 0.6 + lift * 0.7,
+        shoulderX - dir * (windPull * 0.68),
+        shoulderY + 2 + w1 * 0.8 + lift * 0.7
+      );
+      ctx.lineTo(shoulderX - dir * (windPull * 0.44), shoulderY + 5 + w2 * 0.6);
+      ctx.lineTo(shoulderX - dir * (windPull * 0.58), shoulderY + 10 + w3 * 0.7 + lift * 0.5);
+      ctx.lineTo(shoulderX - dir * 3, shoulderY + 4);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
-      ctx.restore();
-    }
 
-    if (el === 'air') {
-      // Air: flowing wind scarf / twin air-stream ribbons fluttering behind neck
-      ctx.save();
-      const wave1 = Math.sin(t * 12) * 3.5;
-      const wave2 = Math.cos(t * 10) * 3.5;
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(shoulderX, shoulderY - 1);
-      ctx.quadraticCurveTo(shoulderX - dir * 11, shoulderY - 3 + wave1, shoulderX - dir * 21, shoulderY + 1 + wave2);
-      ctx.stroke();
+      // Crisp silver-white wind trim along the high collar
       ctx.strokeStyle = '#e2e8f0';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(shoulderX, shoulderY + 1);
-      ctx.quadraticCurveTo(shoulderX - dir * 9, shoulderY + 4 - wave2, shoulderX - dir * 18, shoulderY + 5 - wave1);
+      ctx.moveTo(shoulderX - dir * 1, shoulderY - 2);
+      ctx.lineTo(shoulderX - dir * 6, shoulderY - 11);
+      ctx.lineTo(shoulderX - dir * 12, shoulderY - 7);
       ctx.stroke();
       ctx.restore();
     } else if (el === 'water') {
