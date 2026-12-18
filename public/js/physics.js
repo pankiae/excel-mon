@@ -192,6 +192,7 @@ export function updatePhysics(dt, net) {
   const isWebbed = performance.now() < me.webbedUntil;
   const isSpun = performance.now() < (me.spunUntil || 0);
   const isSlipping = performance.now() < (me.slippingUntil || 0);
+  const isKnockedDown = performance.now() < (me.knockdownUntil || 0);
   const isFireFlow = performance.now() < (me.fireFlowUntil || 0);
   const styleSpeed = state.myStyle === 'acrobat' ? 1.12 : 1;
   const speedMult = (isSpun ? 0.25 : isWebbed ? 0.45 : 1) * (isFireFlow ? 1.25 : 1) * styleSpeed;
@@ -228,10 +229,10 @@ export function updatePhysics(dt, net) {
     me.bowRelease = Math.max(0, me.bowRelease - dt * 6.5);
   }
 
-  const moveLeft = keys['a'] || keys['arrowleft'];
-  const moveRight = keys['d'] || keys['arrowright'];
-  const climbUp = keys['w'] || keys['arrowup'];
-  const climbDown = keys['s'] || keys['arrowdown'];
+  const moveLeft = !isKnockedDown && (keys['a'] || keys['arrowleft']);
+  const moveRight = !isKnockedDown && (keys['d'] || keys['arrowright']);
+  const climbUp = !isKnockedDown && (keys['w'] || keys['arrowup']);
+  const climbDown = !isKnockedDown && (keys['s'] || keys['arrowdown']);
 
   // Horizontal movement (low-traction wet-floor sliding & run-slip when slipping)
   const traction = isSlipping ? 0.42 : 1;
@@ -534,7 +535,7 @@ export function updatePhysics(dt, net) {
       state.rainZones.splice(i, 1);
       continue;
     }
-    if (rz.ownerId === myId && nowMs - rz.lastTick >= 700) {
+    if (rz.ownerId === myId && nowMs - rz.lastTick >= 1150) {
       for (const opp of enemies) {
         const inWidth = Math.abs(opp.x - rz.x) <= rz.r + PLAYER_R * 0.5;
         const inRainColumn = opp.y >= HEADER_H && opp.y <= rz.y + 24;
