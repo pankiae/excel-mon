@@ -873,6 +873,42 @@ export function createRenderer(canvas, viewport) {
       ctx.restore();
     }
 
+    // 7a5. Water Q Rain Pouring from Top & Slippery Water Puddles (5s)
+    for (const rz of state.rainZones) {
+      const rem = Math.max(0, (rz.expiresAt - nowWallMs) / 5000);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, 0.35 + rem * 0.65);
+
+      // Shimmering water puddle on the ground
+      ctx.fillStyle = 'rgba(2, 132, 199, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(rz.x, rz.y, rz.r, rz.r * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+      ctx.lineWidth = 1.6;
+      const rip = ((nowSec * 1.8) % 1);
+      ctx.beginPath();
+      ctx.ellipse(rz.x, rz.y, rz.r * (0.3 + rip * 0.65), rz.r * 0.25 * (0.3 + rip * 0.65), 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Pouring rain streaks falling all the way from the top of the sheet down to the puddle
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      const rainSpan = Math.max(40, rz.y - HEADER_H);
+      for (let r = 0; r < 18; r++) {
+        const rx = rz.x - rz.r * 0.85 + (r / 17) * (rz.r * 1.7);
+        const dropProgress = (nowSec * 3.2 + r * 0.17) % 1;
+        const ry = HEADER_H + dropProgress * rainSpan;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 2, Math.min(rz.y, ry + 14));
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
     // 7b. Elemental skill expanding VFX (Flame Burst, Tidal Surge, Wind Dash)
     for (const fx of state.elementalFx) {
       const progress = 1 - fx.life / (fx.maxLife || 0.45);

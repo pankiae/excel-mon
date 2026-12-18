@@ -452,15 +452,21 @@ function registerSocketHandlers(io) {
           formula: room.formula
         });
       } else if (el === 'water') {
-        const healAmt = 10;
-        const prevHp = caster.hp;
-        caster.hp = Math.min(MAX_HP, caster.hp + healAmt);
-        const gained = caster.hp - prevHp;
-        room.formula = `=TIDAL_SURGE("${caster.name}", +${gained})`;
-        io.to(currentRoomId).emit('elementalFx', { type: 'water_surge', x, y, color: '#0284c7', formula: room.formula });
-        if (gained > 0) {
-          io.to(currentRoomId).emit('healed', { targetId: socket.id, amount: gained, targetHp: caster.hp });
-        }
+        // Pour rain & slippery water puddle at cursor for 5s
+        const now = Date.now();
+        room.formula = `=RAIN_STORM("${caster.name}")`;
+        io.to(currentRoomId).emit('rainZoneSpawned', {
+          zone: {
+            id: `rain-${socket.id}-${now}`,
+            ownerId: socket.id,
+            team: caster.team,
+            x,
+            y,
+            r: 60,
+            expiresAt: now + 5000
+          },
+          formula: room.formula
+        });
       } else if (el === 'earth' && wall) {
         const now = Date.now();
         const wallObj = {
@@ -539,6 +545,31 @@ function registerSocketHandlers(io) {
         damage: dmg,
         kx: 0,
         ky: 0,
+        targetHp: target.hp,
+        formula: room.formula
+      });
+      if (target.hp <= 0) checkTeamElimination(io, room);
+    });
+
+    socket.on('rainSlipHit', ({ targetId, slipDir }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room || room.roundOver || room.phase !== 'playing') return;
+      const attacker = room.players[socket.id];
+      const target = room.players[targetId];
+      if (!attacker || !target || attacker.hp <= 0 || target.hp <= 0) return;
+      if (attacker.team === target.team) return;
+
+      const dmg = 4;
+      target.hp = Math.max(0, target.hp - dmg);
+      target.lastHitAt = Date.now();
+      const dir = slipDir >= 0 ? 1 : -1;
+      room.formula = `=RAIN_SLIP("${attacker.name}", "${target.name}", -${dmg})`;
+      io.to(currentRoomId).emit('hitApplied', {
+        attackerId: socket.id,
+        targetId,
+        damage: dmg,
+        kx: dir * 240,
+        ky: -90,
         targetHp: target.hp,
         formula: room.formula
       });

@@ -148,12 +148,10 @@ export function tryElementalSkill(emitElementalSkill) {
       life: flightTime + 0.1
     });
   } else if (el === 'water') {
-    // Tidal Surge: fluid dash toward cursor + self-heal
-    const ang = Math.atan2(mouse.y - me.y, mouse.x - me.x);
-    me.vx = Math.cos(ang) * 520;
-    me.vy = Math.sin(ang) * 340 - 100;
-    me.onGround = false;
-    emitElementalSkill({ element: 'water', x: me.x, y: me.y });
+    // Pour rain & slippery water puddle for 5s right where the cursor is placed
+    const targetX = Math.max(HEADER_W + 60, Math.min(WORLD_W - 60, mouse.x));
+    const targetY = Math.max(HEADER_H + 55, Math.min(WORLD_H - 12, mouse.y));
+    emitElementalSkill({ element: 'water', x: targetX, y: targetY });
   } else if (el === 'earth') {
     // Mountain-style Rock (~3cm / 120px diameter) rising from the ground in cursor direction
     const ang = Math.atan2(mouse.y - me.y, mouse.x - me.x);
@@ -506,6 +504,27 @@ export function updatePhysics(dt, net) {
         if (Math.hypot(pool.x - opp.x, pool.y - opp.y) < pool.r + PLAYER_R) {
           pool.lastTick = nowMs;
           net.emitLavaBurnHit(opp.id);
+          break;
+        }
+      }
+    }
+  }
+
+  // Update Water Rain Zones (5s rain & slippery puddle: enemies slip & take minor damage)
+  for (let i = state.rainZones.length - 1; i >= 0; i--) {
+    const rz = state.rainZones[i];
+    if (nowMs >= rz.expiresAt) {
+      state.rainZones.splice(i, 1);
+      continue;
+    }
+    if (rz.ownerId === myId && nowMs - rz.lastTick >= 700) {
+      for (const opp of enemies) {
+        const inWidth = Math.abs(opp.x - rz.x) <= rz.r + PLAYER_R * 0.5;
+        const inRainColumn = opp.y >= HEADER_H && opp.y <= rz.y + 24;
+        if (inWidth && inRainColumn) {
+          rz.lastTick = nowMs;
+          const slipDir = (opp.vx || (opp.x >= rz.x ? 1 : -1)) >= 0 ? 1 : -1;
+          net.emitRainSlipHit(opp.id, slipDir);
           break;
         }
       }

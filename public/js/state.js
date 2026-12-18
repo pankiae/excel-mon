@@ -18,6 +18,7 @@ export const state = {
   cyclones: [],
   lavaBalls: [],
   lavaPools: [],
+  rainZones: [],
   elementalFx: [],
   particles: [],
   hitEffects: [],
