@@ -67,8 +67,16 @@ export function createRenderer(canvas, viewport) {
     const headY = shoulderY - headR - 2;
 
     ctx.save();
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
+    // If caught in an Air Cyclone, spin the fighter rapidly for 3s!
+    const isSpun = p.spunUntil && performance.now() < p.spunUntil;
+    if (isSpun) {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(t * 16);
+      ctx.translate(-p.x, -p.y);
+    }
+    const drawColor = (p.hitFlash && p.hitFlash > 0) ? '#ffffff' : color;
+    ctx.strokeStyle = drawColor;
+    ctx.fillStyle = drawColor;
     ctx.lineWidth = 4.2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -82,27 +90,51 @@ export function createRenderer(canvas, viewport) {
     };
 
     if (p.attacking) {
-      // Alan Becker martial-arts flying punch / kick with motion arc
+      // 3-Stage Flowbound / Alan Becker Martial-Arts Combo Animations
+      const step = p.comboStep || 0;
       ctx.beginPath();
       ctx.moveTo(hipX, hipY);
       ctx.lineTo(shoulderX + dir * 3, shoulderY);
       ctx.stroke();
 
-      // Punching arm extended forward + back balance arm
-      drawLimb(shoulderX + dir * 3, shoulderY, shoulderX + dir * 13, shoulderY - 1, shoulderX + dir * 24, shoulderY - 2);
-      drawLimb(shoulderX + dir * 3, shoulderY, shoulderX - dir * 7, shoulderY + 4, shoulderX - dir * 13, shoulderY + 2);
+      if (step === 1) {
+        // Stage 2: High Roundhouse Kick
+        drawLimb(shoulderX + dir * 3, shoulderY, shoulderX - dir * 8, shoulderY + 3, shoulderX - dir * 14, shoulderY - 2);
+        drawLimb(shoulderX + dir * 3, shoulderY, shoulderX + dir * 6, shoulderY + 5, shoulderX + dir * 10, shoulderY + 2);
+        drawLimb(hipX, hipY, hipX + dir * 12, hipY - 3, hipX + dir * 24, hipY - 9);
+        drawLimb(hipX, hipY, hipX - dir * 6, hipY + 9, hipX - dir * 8, feetY);
 
-      // Dynamic martial-arts stance legs
-      drawLimb(hipX, hipY, hipX + dir * 9, hipY + 8, hipX + dir * 15, feetY);
-      drawLimb(hipX, hipY, hipX - dir * 8, hipY + 9, hipX - dir * 13, feetY);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(hipX + dir * 10, hipY - 4, 16, dir > 0 ? -1.1 : Math.PI - 0.5, dir > 0 ? 0.5 : Math.PI + 1.1);
+        ctx.stroke();
+      } else if (step === 2) {
+        // Stage 3: Rising Uppercut / Heavy Finisher
+        drawLimb(shoulderX + dir * 3, shoulderY, shoulderX + dir * 11, shoulderY - 8, shoulderX + dir * 18, shoulderY - 19);
+        drawLimb(shoulderX + dir * 3, shoulderY, shoulderX - dir * 8, shoulderY + 5, shoulderX - dir * 12, shoulderY + 9);
+        drawLimb(hipX, hipY, hipX + dir * 10, hipY + 7, hipX + dir * 16, feetY);
+        drawLimb(hipX, hipY, hipX - dir * 9, hipY + 8, hipX - dir * 14, feetY);
 
-      // Crisp impact motion smear
-      ctx.strokeStyle = '#f9ab00';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(shoulderX + dir * 15, shoulderY - 1, 13, dir > 0 ? -0.9 : Math.PI - 0.9, dir > 0 ? 0.9 : Math.PI + 0.9);
-      ctx.stroke();
-      ctx.strokeStyle = color;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3.8;
+        ctx.beginPath();
+        ctx.arc(shoulderX + dir * 12, shoulderY - 8, 15, dir > 0 ? -1.5 : Math.PI - 0.3, dir > 0 ? 0.3 : Math.PI + 1.5);
+        ctx.stroke();
+      } else {
+        // Stage 1: Crisp Forward Jab
+        drawLimb(shoulderX + dir * 3, shoulderY, shoulderX + dir * 13, shoulderY - 1, shoulderX + dir * 24, shoulderY - 2);
+        drawLimb(shoulderX + dir * 3, shoulderY, shoulderX - dir * 7, shoulderY + 4, shoulderX - dir * 13, shoulderY + 2);
+        drawLimb(hipX, hipY, hipX + dir * 9, hipY + 8, hipX + dir * 15, feetY);
+        drawLimb(hipX, hipY, hipX - dir * 8, hipY + 9, hipX - dir * 13, feetY);
+
+        ctx.strokeStyle = '#f9ab00';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(shoulderX + dir * 15, shoulderY - 1, 13, dir > 0 ? -0.9 : Math.PI - 0.9, dir > 0 ? 0.9 : Math.PI + 0.9);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = drawColor;
       ctx.lineWidth = 4.2;
     } else if (isClimbing) {
       // Building / stair climbing animation (alternating reaching arms & stepping knees)
@@ -256,6 +288,13 @@ export function createRenderer(canvas, viewport) {
     const { hoveredCell, players, myId, me, webProjectiles, hitEffects } = state;
     ctx.clearRect(0, 0, WORLD_W, WORLD_H);
 
+    ctx.save();
+    if (state.screenShake > 0.1 && !state.bossMode) {
+      const sx = (Math.random() - 0.5) * state.screenShake;
+      const sy = (Math.random() - 0.5) * state.screenShake;
+      ctx.translate(sx, sy);
+    }
+
     // 1. White sheet background
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -351,25 +390,151 @@ export function createRenderer(canvas, viewport) {
     // 7. Boss Mode (Esc): render AI Study Plan tables instead of avatars & projectiles
     if (state.bossMode) {
       renderStudyPlan(ctx);
+      ctx.restore();
       return;
     }
 
-    // 7. Earth Rock Walls (temporary solid Excel cell blocks)
+    // 7. Earth Mountain-Style Rocks (~1cm / 44px diameter, erupting out of the ground)
     const nowWallMs = Date.now();
     for (const w of state.rockWalls) {
       const remaining = Math.max(0, (w.expiresAt - nowWallMs) / 5000);
+      const rise = w.spawnedAt ? Math.min(1, (nowWallMs - w.spawnedAt) / 280) : 1;
+      const curH = w.h * rise;
+      const baseY = w.y + w.h;
+      const topY = baseY - curH;
+
       ctx.save();
-      ctx.globalAlpha = Math.min(1, 0.4 + remaining * 0.6);
-      ctx.fillStyle = '#d6d3d1';
-      ctx.fillRect(w.x, w.y, w.w, w.h);
-      ctx.strokeStyle = '#57534e';
+      ctx.globalAlpha = Math.min(1, 0.35 + remaining * 0.65);
+
+      // Jagged mountain-style rock silhouette rising from the ground
+      ctx.fillStyle = '#78716c';
+      ctx.strokeStyle = '#44403c';
       ctx.lineWidth = 2;
-      ctx.strokeRect(w.x + 1, w.y + 1, w.w - 2, w.h - 2);
-      ctx.fillStyle = '#44403c';
-      ctx.font = 'bold 9.5px Calibri, Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('🪨 WALL', w.x + w.w / 2, w.y + w.h / 2);
+      ctx.beginPath();
+      ctx.moveTo(w.x, baseY);
+      ctx.lineTo(w.x + w.w * 0.16, topY + curH * 0.38);
+      ctx.lineTo(w.x + w.w * 0.34, topY + curH * 0.16);
+      ctx.lineTo(w.x + w.w * 0.52, topY);
+      ctx.lineTo(w.x + w.w * 0.72, topY + curH * 0.22);
+      ctx.lineTo(w.x + w.w * 0.88, topY + curH * 0.42);
+      ctx.lineTo(w.x + w.w, baseY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Lighter sunlit rock facet on left slope
+      ctx.fillStyle = '#a8a29e';
+      ctx.beginPath();
+      ctx.moveTo(w.x + w.w * 0.52, topY);
+      ctx.lineTo(w.x + w.w * 0.34, topY + curH * 0.16);
+      ctx.lineTo(w.x + w.w * 0.25, baseY);
+      ctx.lineTo(w.x + w.w * 0.5, baseY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Ground crack line at base
+      ctx.strokeStyle = '#292524';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(w.x - 4, baseY);
+      ctx.lineTo(w.x + w.w + 4, baseY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7a2. Air Q Cyclones (~3cm / 120px diameter realistic swirling tornado funnel)
+    const nowSec = performance.now() / 1000;
+    for (const cyc of state.cyclones) {
+      ctx.save();
+      ctx.translate(cyc.x, cyc.y);
+
+      const funnelH = cyc.r * 1.9;
+      const layers = 9;
+
+      // Ground dust cloud at base of tornado
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(0, funnelH * 0.48, cyc.r * 0.55, cyc.r * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tapered swaying tornado vortex (wide storm top -> tight spinning base)
+      for (let i = 0; i < layers; i++) {
+        const u = i / (layers - 1); // 0 = bottom, 1 = top
+        const yOff = funnelH * (0.45 - u * 0.9);
+        const sway = Math.sin(nowSec * 14 + u * 5.2) * (6 + u * 8);
+        const rx = cyc.r * (0.18 + u * 0.78);
+        const ry = Math.max(4, rx * 0.28);
+
+        // Translucent misty vortex body
+        ctx.fillStyle = `rgba(148, 163, 184, ${0.14 + (1 - u) * 0.12})`;
+        ctx.beginPath();
+        ctx.ellipse(sway, yOff, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Swirling wind ribbon bands wrapping around the funnel
+        const phase = nowSec * 18 + i * 1.3;
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(241, 245, 249, 0.85)' : 'rgba(71, 85, 105, 0.65)';
+        ctx.lineWidth = 1.6 + u * 1.2;
+        ctx.beginPath();
+        ctx.ellipse(sway, yOff, rx, ry, 0, phase % (Math.PI * 2), (phase % (Math.PI * 2)) + Math.PI * 1.15);
+        ctx.stroke();
+      }
+
+      // Orbiting wind-blown debris specks spiraling up the vortex
+      for (let d = 0; d < 8; d++) {
+        const du = ((nowSec * 1.4 + d * 0.125) % 1);
+        const dy = funnelH * (0.45 - du * 0.9);
+        const dr = cyc.r * (0.24 + du * 0.72);
+        const da = nowSec * 16 + d * 2.1;
+        const dx = Math.cos(da) * dr;
+        ctx.fillStyle = d % 2 === 0 ? '#475569' : '#cbd5e1';
+        ctx.fillRect(dx - 1.5, dy - 1.5, 3, 2);
+      }
+
+      ctx.restore();
+    }
+
+    // 7a3. Fire Q Lava Balls in flight
+    for (const b of state.lavaBalls) {
+      ctx.save();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(b.x - 1, b.y - 1, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 7a4. Fire Q Molotov Lava Pools (~1cm / 44px diameter)
+    for (const pool of state.lavaPools) {
+      const rem = Math.max(0, (pool.expiresAt - nowWallMs) / 3500);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, 0.35 + rem * 0.65);
+      // Glowing molten pool
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(pool.x, pool.y, pool.r, pool.r * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(pool.x, pool.y, pool.r * 0.7, pool.r * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Flickering flame tongues
+      for (let f = -1; f <= 1; f++) {
+        const fh = 8 + Math.sin(nowSec * 18 + f * 2.1) * 4;
+        ctx.fillStyle = f === 0 ? '#fde047' : '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(pool.x + f * 9 - 4, pool.y);
+        ctx.quadraticCurveTo(pool.x + f * 9, pool.y - fh - 5, pool.x + f * 9 + 4, pool.y);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -397,14 +562,34 @@ export function createRenderer(canvas, viewport) {
       ctx.rotate(ang);
 
       if (el === 'fire') {
-        // Blazing Fireball
-        ctx.fillStyle = '#ea580c';
+        // Clash of Clans Wizard-style Blazing Fireball (glowing aura, flame tongues, hot core)
+        ctx.fillStyle = 'rgba(234, 88, 12, 0.35)';
         ctx.beginPath();
-        ctx.ellipse(-2, 0, 11, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(-4, 0, 16, 9, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#fde047';
+
+        // Trailing flame tongues
+        ctx.fillStyle = '#dc2626';
         ctx.beginPath();
-        ctx.arc(3, 0, 4, 0, Math.PI * 2);
+        ctx.moveTo(8, 0);
+        ctx.lineTo(-4, -7);
+        ctx.lineTo(-15, -3);
+        ctx.lineTo(-9, 0);
+        ctx.lineTo(-15, 3);
+        ctx.lineTo(-4, 7);
+        ctx.closePath();
+        ctx.fill();
+
+        // Blazing orange mid-core
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(2, 0, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bright white-yellow wizard fireball center
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(3.5, 0, 3.6, 0, Math.PI * 2);
         ctx.fill();
       } else if (el === 'water') {
         // Flowing Water Stream
@@ -435,20 +620,45 @@ export function createRenderer(canvas, viewport) {
         ctx.fill();
         ctx.stroke();
       } else {
-        // Air Wind Blade crescent
-        ctx.strokeStyle = '#0d9488';
-        ctx.lineWidth = 3;
+        // Realistic Mini-Cyclone wind funnel oriented toward target
+        const spin = Math.sin(nowSec * 28) * 2.5;
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(9, -8);
+        ctx.lineTo(-12, -2);
+        ctx.lineTo(-12, 2);
+        ctx.lineTo(9, 8);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(-4, 0, 11, -0.85, 0.85);
+        ctx.ellipse(7, 0, 2.8, 8.5, 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.strokeStyle = '#99f6e4';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.arc(-1, 0, 8, -0.7, 0.7);
+        ctx.ellipse(0, spin * 0.5, 2.2, 5.8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.ellipse(-7, -spin * 0.5, 1.8, 3.2, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
+      ctx.restore();
+    }
+
+    // 7d. Elemental particles & motion trails
+    for (const pt of state.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / (pt.maxLife || 0.25));
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -522,6 +732,7 @@ export function createRenderer(canvas, viewport) {
       ctx.textAlign = 'center';
       ctx.fillText(fx.text, fx.x, fx.y - 20);
     }
+    ctx.restore();
   }
 
   return { resizeCanvas, render };
