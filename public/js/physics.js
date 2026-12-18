@@ -356,7 +356,23 @@ export function updatePhysics(dt, net) {
   const nowMs = Date.now();
   for (let i = state.rockWalls.length - 1; i >= 0; i--) {
     const w = state.rockWalls[i];
-    if (nowMs >= w.expiresAt) {
+    const timeLeft = w.expiresAt - nowMs;
+    if (timeLeft <= 650 && !w.crumbled) {
+      w.crumbled = true;
+      for (let k = 0; k < 12; k++) {
+        state.particles.push({
+          x: w.x + Math.random() * w.w,
+          y: w.y + Math.random() * w.h,
+          vx: (Math.random() - 0.5) * 140,
+          vy: -30 - Math.random() * 80,
+          r: 2.5 + Math.random() * 2.5,
+          color: k % 2 === 0 ? '#64748b' : '#94a3b8',
+          life: 0.45,
+          maxLife: 0.45
+        });
+      }
+    }
+    if (timeLeft <= 0) {
       state.rockWalls.splice(i, 1);
       continue;
     }
