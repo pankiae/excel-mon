@@ -914,56 +914,109 @@ export function createRenderer(canvas, viewport) {
       return;
     }
 
-    // 7. Earth Mountain-Style Rocks (~1cm / 44px diameter, erupting out of the ground)
+    // 7. Earth Mountain-Style Rocks (~3cm / 120px diameter, erupting up & crumbling down on expiry)
     const nowWallMs = Date.now();
+    const nowSec = performance.now() / 1000;
     for (const w of state.rockWalls) {
-      const remaining = Math.max(0, (w.expiresAt - nowWallMs) / 5000);
+      const timeLeft = Math.max(0, w.expiresAt - nowWallMs);
       const rise = w.spawnedAt ? Math.min(1, (nowWallMs - w.spawnedAt) / 280) : 1;
-      const curH = w.h * rise;
+      // During final 0.65s: shake, split outward, and crumble down into the ground before vanishing
+      const crumblePhase = timeLeft < 650 ? 1 - timeLeft / 650 : 0; // 0 -> 1
+      const heightFactor = rise * (1 - crumblePhase * crumblePhase);
+      const curH = w.h * heightFactor;
       const baseY = w.y + w.h;
       const topY = baseY - curH;
+      const shakeX = crumblePhase > 0 ? Math.sin(nowSec * 60) * 3 * (1 - crumblePhase) : 0;
+      const splitOut = crumblePhase * 12;
 
       ctx.save();
-      ctx.globalAlpha = Math.min(1, 0.35 + remaining * 0.65);
+      ctx.globalAlpha = crumblePhase > 0.7 ? Math.max(0, (1 - crumblePhase) / 0.3) : 1;
+      ctx.translate(shakeX, 0);
 
-      // Jagged mountain-style rock silhouette rising from the ground
-      ctx.fillStyle = '#78716c';
-      ctx.strokeStyle = '#44403c';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(w.x, baseY);
-      ctx.lineTo(w.x + w.w * 0.16, topY + curH * 0.38);
-      ctx.lineTo(w.x + w.w * 0.34, topY + curH * 0.16);
-      ctx.lineTo(w.x + w.w * 0.52, topY);
-      ctx.lineTo(w.x + w.w * 0.72, topY + curH * 0.22);
-      ctx.lineTo(w.x + w.w * 0.88, topY + curH * 0.42);
-      ctx.lineTo(w.x + w.w, baseY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      // Cluster of small jagged mountain-style rock pieces interlocking & rising from the ground
+      const drawRockPiece = (pts, topColor, botColor, offsetX = 0) => {
+        const minY = Math.min(...pts.map(pt => pt[1]));
+        const grad = ctx.createLinearGradient(w.x, minY, w.x, baseY);
+        grad.addColorStop(0, topColor);
+        grad.addColorStop(1, botColor);
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px + offsetX, py) : ctx.lineTo(px + offsetX, py)));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
 
-      // Lighter sunlit rock facet on left slope
-      ctx.fillStyle = '#a8a29e';
-      ctx.beginPath();
-      ctx.moveTo(w.x + w.w * 0.52, topY);
-      ctx.lineTo(w.x + w.w * 0.34, topY + curH * 0.16);
-      ctx.lineTo(w.x + w.w * 0.25, baseY);
-      ctx.lineTo(w.x + w.w * 0.5, baseY);
-      ctx.closePath();
-      ctx.fill();
+        // Sunlit left facet edge
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0] + offsetX + 1, pts[0][1] - 1);
+        ctx.lineTo(pts[1][0] + offsetX + 1, pts[1][1] + 1);
+        ctx.stroke();
+      };
+
+      // 1. Back-left jagged peak piece
+      drawRockPiece([
+        [w.x + w.w * 0.04, baseY],
+        [w.x + w.w * 0.2, topY + curH * 0.24],
+        [w.x + w.w * 0.36, topY + curH * 0.38],
+        [w.x + w.w * 0.42, baseY]
+      ], '#94a3b8', '#475569', -splitOut * 0.7);
+
+      // 2. Back-right jagged peak piece
+      drawRockPiece([
+        [w.x + w.w * 0.54, baseY],
+        [w.x + w.w * 0.68, topY + curH * 0.2],
+        [w.x + w.w * 0.86, topY + curH * 0.36],
+        [w.x + w.w * 0.96, baseY]
+      ], '#64748b', '#334155', splitOut * 0.7);
+
+      // 3. Tall center mountain spire piece
+      drawRockPiece([
+        [w.x + w.w * 0.26, baseY],
+        [w.x + w.w * 0.44, topY + curH * 0.04],
+        [w.x + w.w * 0.56, topY],
+        [w.x + w.w * 0.7, topY + curH * 0.32],
+        [w.x + w.w * 0.74, baseY]
+      ], '#cbd5e1', '#475569', 0);
+
+      // 4. Front-left small rock piece
+      drawRockPiece([
+        [w.x, baseY],
+        [w.x + w.w * 0.1, topY + curH * 0.56],
+        [w.x + w.w * 0.25, topY + curH * 0.5],
+        [w.x + w.w * 0.34, baseY]
+      ], '#cbd5e1', '#64748b', -splitOut);
+
+      // 5. Front-center small wedged rock piece
+      drawRockPiece([
+        [w.x + w.w * 0.31, baseY],
+        [w.x + w.w * 0.46, topY + curH * 0.52],
+        [w.x + w.w * 0.62, topY + curH * 0.58],
+        [w.x + w.w * 0.68, baseY]
+      ], '#94a3b8', '#334155', 0);
+
+      // 6. Front-right small rock piece
+      drawRockPiece([
+        [w.x + w.w * 0.66, baseY],
+        [w.x + w.w * 0.8, topY + curH * 0.52],
+        [w.x + w.w * 0.94, topY + curH * 0.64],
+        [w.x + w.w, baseY]
+      ], '#94a3b8', '#475569', splitOut);
 
       // Ground crack line at base
-      ctx.strokeStyle = '#292524';
+      ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(w.x - 4, baseY);
-      ctx.lineTo(w.x + w.w + 4, baseY);
+      ctx.moveTo(w.x - 4 - splitOut, baseY);
+      ctx.lineTo(w.x + w.w + 4 + splitOut, baseY);
       ctx.stroke();
       ctx.restore();
     }
 
     // 7a2. Air Q Cyclones (~3cm / 120px diameter realistic swirling tornado funnel)
-    const nowSec = performance.now() / 1000;
     for (const cyc of state.cyclones) {
       ctx.save();
       ctx.translate(cyc.x, cyc.y);
