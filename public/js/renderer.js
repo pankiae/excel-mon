@@ -1301,6 +1301,25 @@ export function createRenderer(canvas, viewport) {
       ctx.textAlign = 'center';
       ctx.fillText(fx.text, fx.x, fx.y - 20);
     }
+
+    // 10. Spectator pill when eliminated while teammates are still fighting live
+    if (state.joined && state.phase === 'playing' && !state.roundOver && me.hp <= 0) {
+      ctx.save();
+      const label = '👁 KO — SPECTATING LIVE MATCH';
+      ctx.font = 'bold 12px "Segoe UI", Arial, sans-serif';
+      const tw = ctx.measureText(label).width + 24;
+      const bx = WORLD_W / 2 - tw / 2;
+      const by = HEADER_H + 10;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw, 26, 13);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, WORLD_W / 2, by + 13);
+      ctx.restore();
+    }
     ctx.restore();
   }
 

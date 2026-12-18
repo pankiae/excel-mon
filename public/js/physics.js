@@ -188,7 +188,15 @@ export function updatePhysics(dt, net) {
   if (!state.joined || state.roundOver || state.phase !== 'playing') return;
 
   const { me, keys, players, myId, myTeam, webProjectiles, hitEffects } = state;
-  if (me.hp <= 0) return;
+  const isAlive = me.hp > 0;
+
+  if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 28);
+  if (me.hitFlash > 0) me.hitFlash = Math.max(0, me.hitFlash - dt);
+  for (const p of Object.values(players)) {
+    if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
+  }
+
+  if (isAlive) {
   const isWebbed = performance.now() < me.webbedUntil;
   const isSpun = performance.now() < (me.spunUntil || 0);
   const isSlipping = performance.now() < (me.slippingUntil || 0);
@@ -196,12 +204,6 @@ export function updatePhysics(dt, net) {
   const isFireFlow = performance.now() < (me.fireFlowUntil || 0);
   const styleSpeed = state.myStyle === 'acrobat' ? 1.12 : 1;
   const speedMult = (isSpun ? 0.25 : isWebbed ? 0.45 : 1) * (isFireFlow ? 1.25 : 1) * styleSpeed;
-
-  if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 28);
-  if (me.hitFlash > 0) me.hitFlash = Math.max(0, me.hitFlash - dt);
-  for (const p of Object.values(players)) {
-    if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
-  }
 
   if (me.attackTimer > 0) {
     me.attackTimer -= dt;
@@ -348,7 +350,9 @@ export function updatePhysics(dt, net) {
     me.onGround = true;
   }
 
-  // Expire temporary Earth Rock Walls & collide local player with them
+  } // end if (isAlive)
+
+  // Expire temporary Earth Rock Walls & collide local player (if alive) with them
   const nowMs = Date.now();
   for (let i = state.rockWalls.length - 1; i >= 0; i--) {
     const w = state.rockWalls[i];
@@ -357,6 +361,7 @@ export function updatePhysics(dt, net) {
       continue;
     }
     if (
+      isAlive &&
       me.x + PLAYER_R > w.x &&
       me.x - PLAYER_R < w.x + w.w &&
       me.y + PLAYER_HALF_H > w.y &&
@@ -571,7 +576,7 @@ export function updatePhysics(dt, net) {
     if (hitEffects[i].life <= 0) hitEffects.splice(i, 1);
   }
 
-  if (myId) {
+  if (myId && isAlive) {
     net.emitPlayerState({
       x: me.x,
       y: me.y,
