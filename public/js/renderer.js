@@ -54,6 +54,8 @@ export function createRenderer(canvas, viewport) {
     }
 
     // Alan Becker stick figure proportions — 2 cell rows tall (42px), thicker bold strokes
+    const el = p.element || state.myElement || 'fire';
+    const style = p.style || state.myStyle || 'striker';
     const feetY = p.y + 21;
     const hipY = p.y + 4;
     const shoulderY = p.y - 8;
@@ -75,11 +77,60 @@ export function createRenderer(canvas, viewport) {
       ctx.translate(-p.x, -p.y);
     }
     const drawColor = (p.hitFlash && p.hitFlash > 0) ? '#ffffff' : color;
+    const baseLineW = style === 'sentinel' ? 5.0 : 4.2;
     ctx.strokeStyle = drawColor;
     ctx.fillStyle = drawColor;
-    ctx.lineWidth = 4.2;
+    ctx.lineWidth = baseLineW;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+
+    // --- BACK-LAYER STYLE & ELEMENTAL AURAS ---
+    if (style === 'bender') {
+      // Bender: floating elemental rune ring behind shoulders
+      const runeColors = { fire: '#ea580c', water: '#0284c7', earth: '#78716c', air: '#0d9488' };
+      ctx.save();
+      ctx.strokeStyle = runeColors[el] || '#ea580c';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(shoulderX, shoulderY + 2, 14, t * 2, t * 2 + Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (el === 'air') {
+      // Air: flowing wind scarf / twin air-stream ribbons fluttering behind neck
+      ctx.save();
+      const wave1 = Math.sin(t * 12) * 3.5;
+      const wave2 = Math.cos(t * 10) * 3.5;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX, shoulderY - 1);
+      ctx.quadraticCurveTo(shoulderX - dir * 11, shoulderY - 3 + wave1, shoulderX - dir * 21, shoulderY + 1 + wave2);
+      ctx.stroke();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX, shoulderY + 1);
+      ctx.quadraticCurveTo(shoulderX - dir * 9, shoulderY + 4 - wave2, shoulderX - dir * 18, shoulderY + 5 - wave1);
+      ctx.stroke();
+      ctx.restore();
+    } else if (el === 'water') {
+      // Water: orbiting liquid ribbon & droplets around torso
+      ctx.save();
+      ctx.strokeStyle = 'rgba(2, 132, 199, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(hipX, hipY - 3, 13, 5, Math.sin(t * 4) * 0.25, t * 5, t * 5 + Math.PI * 1.3);
+      ctx.stroke();
+      const dropAng = t * 5 + Math.PI * 1.3;
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(hipX + Math.cos(dropAng) * 13, hipY - 3 + Math.sin(dropAng) * 5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     const drawLimb = (x1, y1, mx, my, x2, y2) => {
       ctx.beginPath();
@@ -216,6 +267,88 @@ export function createRenderer(canvas, viewport) {
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.stroke();
+
+    // --- FRONT-LAYER ELEMENTAL & FIGHTING STYLE GEAR ---
+    if (el === 'fire') {
+      // Fire: flickering flame crown / fiery hair spikes on head
+      ctx.save();
+      const f1 = Math.sin(t * 18) * 2;
+      const f2 = Math.cos(t * 15) * 2;
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.moveTo(headX - 5, headY - headR + 1);
+      ctx.lineTo(headX - 3, headY - headR - 7 + f1);
+      ctx.lineTo(headX, headY - headR - 3);
+      ctx.lineTo(headX + 1, headY - headR - 9 + f2);
+      ctx.lineTo(headX + 3.5, headY - headR - 3);
+      ctx.lineTo(headX + 5, headY - headR - 6 - f1);
+      ctx.lineTo(headX + 5.5, headY - headR + 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(headX, headY - headR - 2, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (el === 'earth') {
+      // Earth: chunky jagged stone shoulder armor
+      ctx.save();
+      ctx.fillStyle = '#78716c';
+      ctx.strokeStyle = '#44403c';
+      ctx.lineWidth = 1.4;
+      for (const side of [-1, 1]) {
+        const sx = shoulderX + side * 5;
+        ctx.beginPath();
+        ctx.moveTo(sx - 4, shoulderY + 2);
+        ctx.lineTo(sx - 2, shoulderY - 4);
+        ctx.lineTo(sx + 3, shoulderY - 3);
+        ctx.lineTo(sx + 4, shoulderY + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (style === 'striker') {
+      // Striker: martial-arts headband with fluttering tails
+      ctx.save();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(headX - headR, headY - 1);
+      ctx.lineTo(headX + headR, headY - 1);
+      ctx.stroke();
+      const tailWave = Math.sin(t * 14) * 2.5;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(headX - dir * headR, headY - 1);
+      ctx.lineTo(headX - dir * (headR + 8), headY - 3 + tailWave);
+      ctx.moveTo(headX - dir * headR, headY - 1);
+      ctx.lineTo(headX - dir * (headR + 7), headY + 2 - tailWave);
+      ctx.stroke();
+      ctx.restore();
+    } else if (style === 'sentinel') {
+      // Sentinel: glowing energy shield arc on lead side
+      ctx.save();
+      ctx.strokeStyle = '#6366f1';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(shoulderX + dir * 9, shoulderY + 5, 9, dir > 0 ? -0.85 : Math.PI - 0.85, dir > 0 ? 0.85 : Math.PI + 0.85);
+      ctx.stroke();
+      ctx.restore();
+    } else if (style === 'acrobat' && (isAirborne || isMoving)) {
+      // Acrobat: sleek speed chevrons trailing behind
+      ctx.save();
+      ctx.strokeStyle = 'rgba(99, 102, 241, 0.7)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(hipX - dir * 10, hipY - 4);
+      ctx.lineTo(hipX - dir * 15, hipY);
+      ctx.lineTo(hipX - dir * 10, hipY + 4);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Elemental hand-cast aura & charging orb (replaces crossbow)
     if (!isClimbing && !p.web && !p.attacking) {
