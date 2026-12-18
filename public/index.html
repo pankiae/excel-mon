@@ -37,18 +37,27 @@
         </div>
       </div>
 
-      <!-- Integrated Compact Match HUD (Your HP + Match Score) -->
+      <!-- Integrated Compact Match HUD (Your HP + Power + Q Skill + Match Score) -->
       <div class="header-center">
         <div class="collab-hud" id="my-hud">
           <div class="collab-top">
             <span><span class="collab-dot p1-dot" id="my-dot"></span> <span id="my-name">You</span></span>
+            <span class="style-badge" id="my-style-badge">🥋 Striker</span>
             <span id="my-hp-text">100 HP</span>
           </div>
-          <div class="hp-track"><div class="hp-fill" id="my-hp" style="width: 100%"></div></div>
+          <div class="hp-track">
+            <div class="hp-trail" id="my-hp-trail" style="width: 100%"></div>
+            <div class="hp-fill" id="my-hp" style="width: 100%"></div>
+          </div>
           <div class="power-row">
             <div class="power-track"><div class="power-fill" id="my-power" style="width: 0%"></div></div>
             <span class="power-text" id="my-power-text">0/40</span>
           </div>
+        </div>
+
+        <div class="skill-pill ready" id="q-skill-pill" title="Press Q for Elemental Skill">
+          <span class="skill-key">Q</span>
+          <span class="skill-label" id="q-skill-label">🔥 READY</span>
         </div>
 
         <div class="round-chip" id="round-label">R1</div>
@@ -102,7 +111,7 @@
         <button class="tb-btn" title="Align">≡</button>
       </div>
       <div class="tb-controls-hint">
-        <b>A/D</b> Walk · <b>W/S</b> Climb/Jump · <b>Space</b> Jump · <b>L-Click</b> Crossbow · <b>R-Click</b> Web-Zip · <b>F</b> Kick
+        <b>A/D</b> Walk · <b>W/S</b> Climb/Jump · <b>Space</b> Jump · <b>L-Click</b> Element Shot · <b>Q</b> Element Skill · <b>R-Click</b> Web-Zip · <b>F</b> Kick
       </div>
     </div>
 
@@ -172,9 +181,25 @@
         <!-- Step 3: 4v4 Team Boxes + Ready + 5s Countdown -->
         <div class="join-card lobby-card hidden" id="step-lobby">
           <div class="join-header">
-            <span class="join-title">Select Your Team Slot</span>
+            <span class="join-title">Select Element &amp; Team Slot</span>
             <span class="join-sub" id="lobby-player-badge">Player</span>
           </div>
+
+          <div class="element-picker" id="element-picker">
+            <button type="button" class="el-btn active" data-element="fire">🔥 Fire</button>
+            <button type="button" class="el-btn" data-element="water">💧 Water</button>
+            <button type="button" class="el-btn" data-element="earth">🪨 Earth</button>
+            <button type="button" class="el-btn" data-element="air">💨 Air</button>
+          </div>
+          <div class="element-desc" id="element-desc">Fireball (12 dmg) · Q: Flame Burst AoE · Ult: Fire Flow Barrage</div>
+
+          <div class="style-picker" id="style-picker">
+            <button type="button" class="style-btn active" data-style="striker">🥋 Striker</button>
+            <button type="button" class="style-btn" data-style="acrobat">⚡ Acrobat</button>
+            <button type="button" class="style-btn" data-style="sentinel">🛡️ Sentinel</button>
+            <button type="button" class="style-btn" data-style="bender">🎯 Bender</button>
+          </div>
+          <div class="element-desc" id="style-desc">Striker: Fast 3-hit melee combos &amp; extended reach</div>
 
           <div class="lobby-teams">
             <div class="team-col team-a-col">

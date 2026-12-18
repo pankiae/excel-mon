@@ -185,131 +185,46 @@ export function createRenderer(canvas, viewport) {
     ctx.fill();
     ctx.stroke();
 
-    // Compact Alan Becker-style Crossbow with pull-back, snap-release, and arrow reload animation
+    // Elemental hand-cast aura & charging orb (replaces crossbow)
     if (!isClimbing && !p.web && !p.attacking) {
       const pull = p.bowPull || 0;
       const release = p.bowRelease || 0;
-      const reload = p.reloadProgress ?? 1;
-      const isReloading = reload < 1;
+      const el = p.element || state.myElement || 'fire';
       const aimAngle = !isOpponent
         ? Math.atan2(state.mouse.y - shoulderY, state.mouse.x - shoulderX)
         : (dir > 0 ? 0 : Math.PI);
 
-      // Slight recoil kick backward on release
-      const recoil = release * 4.5;
-      const handX = shoulderX + Math.cos(aimAngle) * (10 - recoil);
-      const handY = shoulderY + Math.sin(aimAngle) * (10 - recoil);
+      const handX = shoulderX + Math.cos(aimAngle) * (13 - release * 3);
+      const handY = shoulderY + Math.sin(aimAngle) * (13 - release * 3);
 
-      // Reload animation: back hand reaches behind shoulder (0..0.5) then slots arrow onto rail (0.5..1)
-      if (isReloading) {
-        const quiverX = shoulderX - dir * 10;
-        const quiverY = shoulderY - 8;
-        const railX = handX + Math.cos(aimAngle) * 2;
-        const railY = handY + Math.sin(aimAngle) * 2;
-
-        let loadHandX;
-        let loadHandY;
-        if (reload < 0.5) {
-          const u = reload / 0.5;
-          loadHandX = shoulderX + (quiverX - shoulderX) * u;
-          loadHandY = shoulderY + (quiverY - shoulderY) * u;
-        } else {
-          const u = (reload - 0.5) / 0.5;
-          loadHandX = quiverX + (railX - quiverX) * u;
-          loadHandY = quiverY + (railY - quiverY) * u;
-        }
-
-        // Back arm reaching for & loading the arrow
+      // Outstretched casting arm when charging or firing
+      if (pull > 0.05 || release > 0.05) {
         ctx.strokeStyle = color;
         ctx.lineWidth = 3.6;
         ctx.beginPath();
         ctx.moveTo(shoulderX, shoulderY);
-        ctx.lineTo(loadHandX, loadHandY);
+        ctx.lineTo(handX, handY);
         ctx.stroke();
 
-        // Draw the arrow in the reloading hand on the way to the crossbow
-        if (reload >= 0.4) {
-          ctx.save();
-          ctx.translate(loadHandX, loadHandY);
-          ctx.rotate(aimAngle);
-          ctx.strokeStyle = '#3c4043';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(-6, 0);
-          ctx.lineTo(9, 0);
-          ctx.stroke();
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.moveTo(13, 0);
-          ctx.lineTo(7, -2.8);
-          ctx.lineTo(7, 2.8);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        }
-      } else if (pull > 0.05) {
-        // Draw back hand pulling the bowstring when charging
-        const pullDist = 2 - pull * 9;
-        const stringHandX = handX + Math.cos(aimAngle) * pullDist;
-        const stringHandY = handY + Math.sin(aimAngle) * pullDist;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 3.6;
+        const orbR = 3.5 + pull * 4.5 + release * 2;
+        const orbColors = {
+          fire: ['#ea580c', '#fde047'],
+          water: ['#0284c7', '#bae6fd'],
+          earth: ['#78716c', '#d6d3d1'],
+          air: ['#0d9488', '#99f6e4']
+        };
+        const [outer, inner] = orbColors[el] || orbColors.fire;
+        ctx.save();
+        ctx.fillStyle = outer;
         ctx.beginPath();
-        ctx.moveTo(shoulderX, shoulderY);
-        ctx.lineTo(stringHandX, stringHandY);
-        ctx.stroke();
-      }
-
-      ctx.save();
-      ctx.translate(handX, handY);
-      ctx.rotate(aimAngle);
-
-      // Crossbow stock
-      ctx.strokeStyle = '#5c4033';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(-5, 0);
-      ctx.lineTo(13, 0);
-      ctx.stroke();
-
-      // Curved bow limbs (flex slightly inward as string is pulled)
-      const limbFlex = pull * 2.4;
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 2.3;
-      ctx.beginPath();
-      ctx.moveTo(8 - limbFlex, -8.5 + limbFlex * 0.4);
-      ctx.quadraticCurveTo(13.5, 0, 8 - limbFlex, 8.5 - limbFlex * 0.4);
-      ctx.stroke();
-
-      // Bowstring: pulls back into a sharp V on pull, snaps forward on release
-      const stringX = pull > 0 ? (3 - pull * 9) : (5 + release * 4);
-      ctx.strokeStyle = pull > 0.5 ? '#f59e0b' : '#94a3b8';
-      ctx.lineWidth = pull > 0.5 ? 1.5 : 1.1;
-      ctx.beginPath();
-      ctx.moveTo(8 - limbFlex, -8.5 + limbFlex * 0.4);
-      ctx.lineTo(stringX, 0);
-      ctx.lineTo(8 - limbFlex, 8.5 - limbFlex * 0.4);
-      ctx.stroke();
-
-      // Loaded bolt resting on rail while pulling back
-      if (pull > 0.05) {
-        ctx.strokeStyle = '#3c4043';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(stringX, 0);
-        ctx.lineTo(stringX + 16, 0);
-        ctx.stroke();
-
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(stringX + 20, 0);
-        ctx.lineTo(stringX + 14, -3);
-        ctx.lineTo(stringX + 14, 3);
-        ctx.closePath();
+        ctx.arc(handX, handY, orbR, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = inner;
+        ctx.beginPath();
+        ctx.arc(handX, handY, orbR * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
-
-      ctx.restore();
     }
 
     // Overhead floating health bar for the opponent (travels with them)
@@ -439,42 +354,100 @@ export function createRenderer(canvas, viewport) {
       return;
     }
 
-    // 7. Crossbow bolts (arrows) in flight
+    // 7. Earth Rock Walls (temporary solid Excel cell blocks)
+    const nowWallMs = Date.now();
+    for (const w of state.rockWalls) {
+      const remaining = Math.max(0, (w.expiresAt - nowWallMs) / 5000);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, 0.4 + remaining * 0.6);
+      ctx.fillStyle = '#d6d3d1';
+      ctx.fillRect(w.x, w.y, w.w, w.h);
+      ctx.strokeStyle = '#57534e';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(w.x + 1, w.y + 1, w.w - 2, w.h - 2);
+      ctx.fillStyle = '#44403c';
+      ctx.font = 'bold 9.5px Calibri, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🪨 WALL', w.x + w.w / 2, w.y + w.h / 2);
+      ctx.restore();
+    }
+
+    // 7b. Elemental skill expanding VFX (Flame Burst, Tidal Surge, Wind Dash)
+    for (const fx of state.elementalFx) {
+      const progress = 1 - fx.life / (fx.maxLife || 0.45);
+      const radius = fx.type === 'fire_burst' ? 20 + progress * 100 : 14 + progress * 55;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - progress);
+      ctx.strokeStyle = fx.color || '#ea580c';
+      ctx.lineWidth = fx.type === 'fire_burst' ? 5 : 3;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7c. Elemental projectiles in flight (Fireball, Water Stream, Boulder, Wind Blade)
     for (const p of webProjectiles) {
       const ang = Math.atan2(p.vy, p.vx);
-      const boltColor = p.team === 'B' ? '#1a73e8' : p.team === 'A' ? '#d93025' : (state.myTeam === 'A' ? '#d93025' : '#1a73e8');
+      const el = p.element || 'fire';
 
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(ang);
 
-      // Shaft
-      ctx.strokeStyle = '#3c4043';
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-12, 0);
-      ctx.lineTo(8, 0);
-      ctx.stroke();
-
-      // Sharp arrowhead
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.moveTo(13, 0);
-      ctx.lineTo(6, -3.5);
-      ctx.lineTo(6, 3.5);
-      ctx.closePath();
-      ctx.fill();
-
-      // Fletching feathers (team-colored)
-      ctx.strokeStyle = boltColor;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(-9, 0);
-      ctx.lineTo(-14, -3.5);
-      ctx.moveTo(-9, 0);
-      ctx.lineTo(-14, 3.5);
-      ctx.stroke();
+      if (el === 'fire') {
+        // Blazing Fireball
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath();
+        ctx.ellipse(-2, 0, 11, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(3, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (el === 'water') {
+        // Flowing Water Stream
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-14, 0);
+        ctx.quadraticCurveTo(-4, -5, 10, 0);
+        ctx.stroke();
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath();
+        ctx.arc(9, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (el === 'earth') {
+        // Heavy Boulder
+        ctx.fillStyle = '#78716c';
+        ctx.strokeStyle = '#44403c';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(8, 0);
+        ctx.lineTo(4, -7);
+        ctx.lineTo(-6, -6);
+        ctx.lineTo(-9, 2);
+        ctx.lineTo(-3, 7);
+        ctx.lineTo(6, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Air Wind Blade crescent
+        ctx.strokeStyle = '#0d9488';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(-4, 0, 11, -0.85, 0.85);
+        ctx.stroke();
+        ctx.strokeStyle = '#99f6e4';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(-1, 0, 8, -0.7, 0.7);
+        ctx.stroke();
+      }
 
       ctx.restore();
     }
