@@ -78,7 +78,7 @@ export function createRenderer(canvas, viewport) {
     }
     const drawColor = (p.hitFlash && p.hitFlash > 0)
       ? '#ffffff'
-      : (el === 'fire' ? '#f97316' : color);
+      : (el === 'fire' ? '#f97316' : el === 'water' ? '#0284c7' : color);
     const baseLineW = style === 'sentinel' ? 5.0 : 4.2;
     ctx.strokeStyle = drawColor;
     ctx.fillStyle = drawColor;
@@ -102,6 +102,24 @@ export function createRenderer(canvas, viewport) {
         ctx.beginPath();
         ctx.arc(ex, ey, 1.9 * (1 - eu * 0.5), 0, Math.PI * 2);
         ctx.fill();
+      }
+      ctx.restore();
+    } else if (el === 'water') {
+      // Living Water ("Hydro-Man") glowing aqua body & shimmering rising water bubbles
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 12;
+
+      ctx.save();
+      ctx.shadowBlur = 0;
+      for (let e = 0; e < 5; e++) {
+        const eu = (t * 2.0 + e * 0.2) % 1;
+        const ex = p.x + Math.sin(t * 7 + e * 2.8) * 10 - vx * 0.02 * eu;
+        const ey = feetY - eu * 46;
+        ctx.strokeStyle = e % 2 === 0 ? `rgba(186, 230, 253, ${1 - eu})` : `rgba(56, 189, 248, ${1 - eu})`;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.2 * (1 - eu * 0.4), 0, Math.PI * 2);
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -283,7 +301,7 @@ export function createRenderer(canvas, viewport) {
       drawLimb(hipX, hipY, hipX - 6, hipY + 9, hipX - 8, feetY);
     }
 
-    // Iconic Alan Becker hollow-ring head (or blazing Human Torch head for Fire)
+    // Iconic Alan Becker hollow-ring head (or elemental head for Fire / Water)
     ctx.beginPath();
     ctx.arc(headX, headY, headR, 0, Math.PI * 2);
     if (el === 'fire') {
@@ -291,6 +309,12 @@ export function createRenderer(canvas, viewport) {
       headGrad.addColorStop(0, '#fff7ed');
       headGrad.addColorStop(0.55, '#fb923c');
       headGrad.addColorStop(1, '#ea580c');
+      ctx.fillStyle = headGrad;
+    } else if (el === 'water') {
+      const headGrad = ctx.createRadialGradient(headX, headY, 1, headX, headY, headR);
+      headGrad.addColorStop(0, '#f0f9ff');
+      headGrad.addColorStop(0.55, '#38bdf8');
+      headGrad.addColorStop(1, '#0284c7');
       ctx.fillStyle = headGrad;
     } else {
       ctx.fillStyle = '#ffffff';
@@ -309,6 +333,23 @@ export function createRenderer(canvas, viewport) {
         const h = w === 0 ? 11 : 7;
         ctx.strokeStyle = w === 0 ? 'rgba(253, 224, 71, 0.85)' : 'rgba(234, 88, 12, 0.8)';
         ctx.lineWidth = w === 0 ? 3 : 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(headX + w * 3.2, headY - headR + 1);
+        ctx.quadraticCurveTo(headX + w * 3.2 + sway * 0.5, headY - headR - h * 0.5, headX + w * 2 + sway, headY - headR - h);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (el === 'water') {
+      // Sleek Living Water wave wisps flowing smoothly off the head
+      ctx.save();
+      ctx.shadowBlur = 0;
+      const trail = -Math.max(-8, Math.min(8, vx * 0.025));
+      for (let w = -1; w <= 1; w++) {
+        const sway = Math.sin(t * 12 + w * 1.9) * 3 + trail;
+        const h = w === 0 ? 10 : 6.5;
+        ctx.strokeStyle = w === 0 ? 'rgba(186, 230, 253, 0.9)' : 'rgba(2, 132, 199, 0.85)';
+        ctx.lineWidth = w === 0 ? 2.8 : 2.1;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(headX + w * 3.2, headY - headR + 1);
@@ -336,7 +377,7 @@ export function createRenderer(canvas, viewport) {
       ctx.restore();
     }
 
-    if (style === 'striker' && el !== 'fire') {
+    if (style === 'striker' && el !== 'fire' && el !== 'water') {
       // Striker: martial-arts headband with fluttering tails (skipped on Human Torch fire head)
       ctx.save();
       ctx.strokeStyle = '#f59e0b';
