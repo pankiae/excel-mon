@@ -146,8 +146,13 @@ function canStartMatch(room) {
 }
 
 function getPublicRoomState(room) {
+  const now = Date.now();
+  if (Array.isArray(room.rockWalls)) {
+    room.rockWalls = room.rockWalls.filter(w => w.expiresAt > now);
+  }
   return {
     players: room.players,
+    rockWalls: room.rockWalls || [],
     hostId: room.hostId,
     canStart: canStartMatch(room),
     scores: room.scores,
