@@ -13,5 +13,5 @@ registerSocketHandlers(io);
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`XLSX Spider-Fighter server running at http://localhost:${PORT}`);
+  console.log(`Excel Mon server running at http://localhost:${PORT}`);
 });
