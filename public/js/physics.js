@@ -171,7 +171,7 @@ export function tryElementalSkill(emitElementalSkill) {
   } else if (el === 'air') {
     // Launch a ~3cm diameter (120px) fast Cyclone toward target; enemies caught under it spin for 3s
     const ang = Math.atan2(mouse.y - me.y, mouse.x - me.x);
-    const speed = 420;
+    const speed = 580;
     emitElementalSkill({
       element: 'air',
       x: me.x + Math.cos(ang) * 24,
