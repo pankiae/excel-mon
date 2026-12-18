@@ -48,10 +48,10 @@ export function createNetwork() {
   const styleDescEl = document.getElementById('style-desc');
 
   const ELEMENT_META = {
-    fire: { icon: '🔥', desc: 'Wizard Fireball (12 dmg) · Q: Lava Ball → Molotov Split · Ult: Fire Flow' },
-    water: { icon: '💧', desc: 'Water Stream (9 dmg + slow) · Q: Tidal Surge (+10 HP) · Ult: Tsunami Fan (+15 HP)' },
-    earth: { icon: '🪨', desc: 'Boulder (14 dmg + knockback) · Q: Rising Mountain Rock · Ult: Tectonic Slam' },
-    air: { icon: '💨', desc: 'Mini Cyclone (8 dmg) · Q: Cyclone Trap (3s Spin) · Ult: Cyclone Burst' }
+    fire: { icon: '🔥', desc: 'Wizard Fireball (12 dmg) · Q: Sky Lava Molotov' },
+    water: { icon: '💧', desc: 'Water Stream (9 dmg + slow) · Q: 5s Rain & Slippery Puddle' },
+    earth: { icon: '🪨', desc: 'Boulder (14 dmg + knockback) · Q: Rising Mountain Rock' },
+    air: { icon: '💨', desc: 'Mini Cyclone (8 dmg) · Q: Fast Cyclone (3s Spin)' }
   };
 
   const STYLE_META = {
@@ -468,6 +468,12 @@ export function createNetwork() {
     state.lavaBalls.push(ball);
   });
 
+  socket.on('rainZoneSpawned', ({ zone, formula }) => {
+    if (!state.bossMode && formula) setFormula(formula);
+    if (document.hidden) return;
+    state.rainZones.push({ ...zone, lastTick: 0 });
+  });
+
   socket.on('elementalFx', ({ type, x, y, color, formula }) => {
     if (!state.bossMode && formula) setFormula(formula);
     if (document.hidden) return;
@@ -494,6 +500,7 @@ export function createNetwork() {
     state.particles = [];
     state.lavaBalls = [];
     state.lavaPools = [];
+    state.rainZones = [];
     state.cyclones = [];
     state.screenShake = 0;
     state.rockWalls = roomState.rockWalls || [];
@@ -526,6 +533,7 @@ export function createNetwork() {
     state.cyclones = [];
     state.lavaBalls = [];
     state.lavaPools = [];
+    state.rainZones = [];
     state.elementalFx = [];
     hideBanner();
     syncRoomState(roomState);
@@ -552,6 +560,7 @@ export function createNetwork() {
     emitElementalSkill: (payload) => socket.emit('elementalSkill', payload),
     emitCycloneHit: (targetId) => socket.emit('cycloneHit', { targetId }),
     emitLavaBurnHit: (targetId) => socket.emit('lavaBurnHit', { targetId }),
+    emitRainSlipHit: (targetId, slipDir) => socket.emit('rainSlipHit', { targetId, slipDir }),
     emitSelfHeal: (amount) => socket.emit('selfHeal', { amount })
   };
 }
