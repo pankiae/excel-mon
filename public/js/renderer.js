@@ -78,8 +78,8 @@ export function createRenderer(canvas, viewport) {
     }
     const drawColor = (p.hitFlash && p.hitFlash > 0)
       ? '#ffffff'
-      : (el === 'fire' ? '#f97316' : el === 'water' ? '#0284c7' : color);
-    const baseLineW = style === 'sentinel' ? 5.0 : 4.2;
+      : (el === 'fire' ? '#f97316' : el === 'water' ? '#0284c7' : el === 'earth' ? '#64748b' : color);
+    const baseLineW = (style === 'sentinel' ? 5.0 : 4.2) + (el === 'earth' ? 0.9 : 0);
     ctx.strokeStyle = drawColor;
     ctx.fillStyle = drawColor;
     ctx.lineWidth = baseLineW;
@@ -122,6 +122,22 @@ export function createRenderer(canvas, viewport) {
         ctx.stroke();
       }
       ctx.restore();
+    } else if (el === 'earth') {
+      // Clean Granite Rock Man aura & tiny pebble specks when moving
+      ctx.shadowColor = '#94a3b8';
+      ctx.shadowBlur = 5;
+      if (isMoving || isAirborne) {
+        ctx.save();
+        ctx.shadowBlur = 0;
+        for (let e = 0; e < 3; e++) {
+          const eu = (t * 2.5 + e * 0.33) % 1;
+          const ex = p.x + Math.sin(t * 6 + e * 2.4) * 9;
+          const ey = hipY + eu * 20;
+          ctx.fillStyle = `rgba(100, 116, 139, ${1 - eu})`;
+          ctx.fillRect(ex - 1.3, ey - 1.3, 2.6, 2.6);
+        }
+        ctx.restore();
+      }
     }
 
     // --- BACK-LAYER STYLE & ELEMENTAL AURAS ---
@@ -172,7 +188,83 @@ export function createRenderer(canvas, viewport) {
       ctx.restore();
     }
 
+    const drawRockSegment = (x1, y1, x2, y2, thickness) => {
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      if (len < 2) return;
+      ctx.save();
+      ctx.translate((x1 + x2) / 2, (y1 + y2) / 2);
+      ctx.rotate(ang);
+      const hw = len * 0.54;
+      const hh = thickness * 0.58;
+
+      // 3D granite gradient across the rock block
+      const rockGrad = ctx.createLinearGradient(0, -hh, 0, hh);
+      rockGrad.addColorStop(0, '#cbd5e1');
+      rockGrad.addColorStop(0.5, '#94a3b8');
+      rockGrad.addColorStop(1, '#475569');
+
+      ctx.fillStyle = rockGrad;
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-hw, -hh * 0.55);
+      ctx.lineTo(-hw * 0.35, -hh);
+      ctx.lineTo(hw * 0.45, -hh * 0.9);
+      ctx.lineTo(hw, -hh * 0.4);
+      ctx.lineTo(hw * 0.92, hh * 0.55);
+      ctx.lineTo(hw * 0.3, hh);
+      ctx.lineTo(-hw * 0.5, hh * 0.85);
+      ctx.lineTo(-hw, hh * 0.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Sunlit top-left rock bevel highlight
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.75)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-hw * 0.75, -hh * 0.45);
+      ctx.lineTo(-hw * 0.3, -hh * 0.78);
+      ctx.lineTo(hw * 0.35, -hh * 0.7);
+      ctx.stroke();
+
+      // Subtle internal stone fissure crack
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-hw * 0.15, -hh * 0.35);
+      ctx.lineTo(hw * 0.1, hh * 0.1);
+      ctx.lineTo(-hw * 0.05, hh * 0.55);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const drawRockJoint = (x, y, r) => {
+      ctx.save();
+      ctx.fillStyle = '#64748b';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x - r, y);
+      ctx.lineTo(x - r * 0.4, y - r * 0.9);
+      ctx.lineTo(x + r * 0.6, y - r * 0.8);
+      ctx.lineTo(x + r, y + r * 0.2);
+      ctx.lineTo(x + r * 0.3, y + r * 0.9);
+      ctx.lineTo(x - r * 0.6, y + r * 0.7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+
     const drawLimb = (x1, y1, mx, my, x2, y2) => {
+      if (el === 'earth') {
+        drawRockSegment(x1, y1, mx, my, 7.2);
+        drawRockSegment(mx, my, x2, y2, 6.6);
+        drawRockJoint(x2, y2, 3.2); // Chunky stone fist / boot
+        return;
+      }
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(mx, my);
@@ -301,26 +393,47 @@ export function createRenderer(canvas, viewport) {
       drawLimb(hipX, hipY, hipX - 6, hipY + 9, hipX - 8, feetY);
     }
 
-    // Iconic Alan Becker hollow-ring head (or elemental head for Fire / Water)
-    ctx.beginPath();
-    ctx.arc(headX, headY, headR, 0, Math.PI * 2);
-    if (el === 'fire') {
-      const headGrad = ctx.createRadialGradient(headX, headY, 1, headX, headY, headR);
-      headGrad.addColorStop(0, '#fff7ed');
-      headGrad.addColorStop(0.55, '#fb923c');
-      headGrad.addColorStop(1, '#ea580c');
+    // Iconic Alan Becker hollow-ring head (or elemental head for Fire / Water / Earth)
+    if (el === 'earth') {
+      // Faceted polygonal stone head (clean granite rock)
+      ctx.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const a = (Math.PI * 2 * i) / 7 - Math.PI / 2;
+        const r = headR + (i % 2 === 0 ? 0.8 : -0.4);
+        const hx = headX + Math.cos(a) * r;
+        const hy = headY + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.closePath();
+      const headGrad = ctx.createRadialGradient(headX - 1.5, headY - 1.5, 1, headX, headY, headR + 1);
+      headGrad.addColorStop(0, '#e2e8f0');
+      headGrad.addColorStop(0.55, '#94a3b8');
+      headGrad.addColorStop(1, '#475569');
       ctx.fillStyle = headGrad;
-    } else if (el === 'water') {
-      const headGrad = ctx.createRadialGradient(headX, headY, 1, headX, headY, headR);
-      headGrad.addColorStop(0, '#f0f9ff');
-      headGrad.addColorStop(0.55, '#38bdf8');
-      headGrad.addColorStop(1, '#0284c7');
-      ctx.fillStyle = headGrad;
+      ctx.fill();
+      ctx.stroke();
     } else {
-      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+      if (el === 'fire') {
+        const headGrad = ctx.createRadialGradient(headX, headY, 1, headX, headY, headR);
+        headGrad.addColorStop(0, '#fff7ed');
+        headGrad.addColorStop(0.55, '#fb923c');
+        headGrad.addColorStop(1, '#ea580c');
+        ctx.fillStyle = headGrad;
+      } else if (el === 'water') {
+        const headGrad = ctx.createRadialGradient(headX, headY, 1, headX, headY, headR);
+        headGrad.addColorStop(0, '#f0f9ff');
+        headGrad.addColorStop(0.55, '#38bdf8');
+        headGrad.addColorStop(1, '#0284c7');
+        ctx.fillStyle = headGrad;
+      } else {
+        ctx.fillStyle = '#ffffff';
+      }
+      ctx.fill();
+      ctx.stroke();
     }
-    ctx.fill();
-    ctx.stroke();
 
     // --- FRONT-LAYER ELEMENTAL & FIGHTING STYLE GEAR ---
     if (el === 'fire') {
@@ -358,26 +471,16 @@ export function createRenderer(canvas, viewport) {
       }
       ctx.restore();
     } else if (el === 'earth') {
-      // Earth: chunky jagged stone shoulder armor
+      // Sculpted 3D rock torso & shoulder boulders
       ctx.save();
-      ctx.fillStyle = '#78716c';
-      ctx.strokeStyle = '#44403c';
-      ctx.lineWidth = 1.4;
-      for (const side of [-1, 1]) {
-        const sx = shoulderX + side * 5;
-        ctx.beginPath();
-        ctx.moveTo(sx - 4, shoulderY + 2);
-        ctx.lineTo(sx - 2, shoulderY - 4);
-        ctx.lineTo(sx + 3, shoulderY - 3);
-        ctx.lineTo(sx + 4, shoulderY + 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
+      ctx.shadowBlur = 0;
+      drawRockSegment(hipX, hipY, shoulderX, shoulderY, 12.0);
+      drawRockJoint(shoulderX - 5.5, shoulderY, 3.8);
+      drawRockJoint(shoulderX + 5.5, shoulderY, 3.8);
       ctx.restore();
     }
 
-    if (style === 'striker' && el !== 'fire' && el !== 'water') {
+    if (style === 'striker' && el !== 'fire' && el !== 'water' && el !== 'earth') {
       // Striker: martial-arts headband with fluttering tails (skipped on Human Torch fire head)
       ctx.save();
       ctx.strokeStyle = '#f59e0b';
