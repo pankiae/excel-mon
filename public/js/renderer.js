@@ -89,9 +89,30 @@ export function createRenderer(canvas, viewport) {
       ctx.rotate(-dir * 0.34 + wobble);
       ctx.translate(-p.x, -feetY);
     }
-    const drawColor = (p.hitFlash && p.hitFlash > 0)
-      ? '#ffffff'
-      : (el === 'fire' ? '#f97316' : el === 'water' ? '#0284c7' : el === 'earth' ? '#64748b' : el === 'air' ? '#94a3b8' : color);
+    let drawColor = (p.hitFlash && p.hitFlash > 0) ? '#ffffff' : color;
+    if (!(p.hitFlash && p.hitFlash > 0)) {
+      if (el === 'fire') {
+        const fireGrad = ctx.createLinearGradient(p.x, headY - headR, p.x, feetY);
+        fireGrad.addColorStop(0, '#c2410c');   // Top: deep crimson-orange
+        fireGrad.addColorStop(0.5, '#f97316'); // Mid: blazing orange
+        fireGrad.addColorStop(1, '#fde047');   // Bottom: bright flame gold
+        drawColor = fireGrad;
+      } else if (el === 'water') {
+        const waterGrad = ctx.createLinearGradient(p.x, headY - headR, p.x, feetY);
+        waterGrad.addColorStop(0, '#075985');   // Top: deep ocean blue
+        waterGrad.addColorStop(0.5, '#0284c7'); // Mid: bright aqua
+        waterGrad.addColorStop(1, '#bae6fd');   // Bottom: light ice blue
+        drawColor = waterGrad;
+      } else if (el === 'earth') {
+        drawColor = '#475569';
+      } else if (el === 'air') {
+        const airGrad = ctx.createLinearGradient(p.x, headY - headR, p.x, feetY);
+        airGrad.addColorStop(0, '#1e293b');   // Top: dark grey
+        airGrad.addColorStop(0.5, '#64748b'); // Mid: slate grey
+        airGrad.addColorStop(1, '#e2e8f0');   // Bottom: light grey
+        drawColor = airGrad;
+      }
+    }
     const baseLineW = (style === 'sentinel' ? 5.0 : 4.2) + (el === 'earth' ? 0.9 : 0);
     ctx.strokeStyle = drawColor;
     ctx.fillStyle = drawColor;
@@ -367,7 +388,20 @@ export function createRenderer(canvas, viewport) {
       if (el === 'earth') {
         drawRockSegment(x1, y1, mx, my, 7.2);
         drawRockSegment(mx, my, x2, y2, 6.6);
-        drawRockJoint(x2, y2, 3.2); // Chunky stone fist / boot
+        if (y2 >= hipY + 10) {
+          // Earth: heavy dark basalt rock shoes
+          ctx.save();
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.roundRect(x2 - (dir > 0 ? 3.5 : 6.5), y2 - 3.6, 10, 4.8, 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          drawRockJoint(x2, y2, 3.2); // Chunky stone fist
+        }
         return;
       }
       ctx.beginPath();
@@ -375,6 +409,25 @@ export function createRenderer(canvas, viewport) {
       ctx.lineTo(mx, my);
       ctx.lineTo(x2, y2);
       ctx.stroke();
+
+      // Cohesive high-contrast dark shoes at feet for Fire, Water, and Air
+      if (y2 >= hipY + 10) {
+        const shoePalette = {
+          fire: ['#7c2d12', '#431407'],
+          water: ['#0c4a6e', '#082f49'],
+          air: ['#1e293b', '#0f172a']
+        };
+        const [shoeFill, shoeStroke] = shoePalette[el] || shoePalette.air;
+        ctx.save();
+        ctx.fillStyle = shoeFill;
+        ctx.strokeStyle = shoeStroke;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(x2 - (dir > 0 ? 3 : 6), y2 - 3.2, 9, 4.4, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     };
 
     if (p.attacking) {
@@ -553,10 +606,10 @@ export function createRenderer(canvas, viewport) {
         headGrad.addColorStop(1, '#0284c7');
         ctx.fillStyle = headGrad;
       } else if (el === 'air') {
-        const headGrad = ctx.createRadialGradient(headX, headY, 1, headX, headY, headR);
-        headGrad.addColorStop(0, '#ffffff');
-        headGrad.addColorStop(0.6, '#e2e8f0');
-        headGrad.addColorStop(1, '#94a3b8');
+        const headGrad = ctx.createLinearGradient(headX, headY - headR, headX, headY + headR);
+        headGrad.addColorStop(0, '#1e293b');
+        headGrad.addColorStop(0.55, '#475569');
+        headGrad.addColorStop(1, '#cbd5e1');
         ctx.fillStyle = headGrad;
       } else {
         ctx.fillStyle = '#ffffff';
