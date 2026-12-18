@@ -734,7 +734,7 @@ export function createRenderer(canvas, viewport) {
 
       // Outstretched casting arm when charging or firing
       if (pull > 0.05 || release > 0.05) {
-        ctx.strokeStyle = color;
+        ctx.strokeStyle = drawColor;
         ctx.lineWidth = 3.6;
         ctx.beginPath();
         ctx.moveTo(shoulderX, shoulderY);
