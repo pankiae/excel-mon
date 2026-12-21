@@ -3,8 +3,11 @@ import { state } from './state.js';
 import { setCellCoord, setBossModeUI } from './hud.js';
 import { tryJump, tryAttachWeb, tryMelee, tryWebShot, tryElementalSkill } from './physics.js';
 
-export function bindInput(canvas, net) {
+export function bindInput(canvas, net, renderer) {
   function screenToWorld(clientX, clientY) {
+    if (renderer && typeof renderer.screenToWorld === 'function') {
+      return renderer.screenToWorld(clientX, clientY);
+    }
     const rect = canvas.getBoundingClientRect();
     return {
       x: ((clientX - rect.left) / rect.width) * WORLD_W,
@@ -12,9 +15,24 @@ export function bindInput(canvas, net) {
     };
   }
 
+  function clearInputs() {
+    for (const k of Object.keys(state.keys)) {
+      state.keys[k] = false;
+    }
+    state.mouse.leftDown = false;
+    state.me.bowPull = 0;
+    state.me.web = null;
+  }
+
+  window.addEventListener('blur', clearInputs);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearInputs();
+  });
+
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!state.bossMode) {
+        clearInputs();
         state.bossMode = true;
         setBossModeUI(true);
       }

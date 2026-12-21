@@ -15,14 +15,37 @@ import { renderStudyPlan } from './bossMode.js';
 
 export function createRenderer(canvas, viewport) {
   const ctx = canvas.getContext('2d');
+  let viewScale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let currentDpr = window.devicePixelRatio || 1;
 
   function resizeCanvas() {
-    const vw = viewport.clientWidth;
-    const vh = viewport.clientHeight;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.floor(vw * dpr);
-    canvas.height = Math.floor(vh * dpr);
-    ctx.setTransform((vw / WORLD_W) * dpr, 0, 0, (vh / WORLD_H) * dpr, 0, 0);
+    const vw = Math.max(1, viewport.clientWidth);
+    const vh = Math.max(1, viewport.clientHeight);
+    currentDpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(vw * currentDpr);
+    canvas.height = Math.round(vh * currentDpr);
+
+    // Uniform aspect-ratio-preserving scale so every screen has identical proportions
+    viewScale = Math.min(vw / WORLD_W, vh / WORLD_H);
+    offsetX = (vw - WORLD_W * viewScale) / 2;
+    offsetY = (vh - WORLD_H * viewScale) / 2;
+  }
+
+  function screenToWorld(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
+    return {
+      x: (localX - offsetX) / viewScale,
+      y: (localY - offsetY) / viewScale
+    };
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => resizeCanvas());
+    ro.observe(viewport);
   }
 
   function drawSpiderFighter(p, color, tag, isOpponent) {
@@ -810,10 +833,29 @@ export function createRenderer(canvas, viewport) {
   }
 
   function render() {
+    if ((window.devicePixelRatio || 1) !== currentDpr) {
+      resizeCanvas();
+    }
     const { hoveredCell, players, myId, me, webProjectiles, hitEffects } = state;
-    ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+    // Clear full backing buffer (including any letterbox margins)
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Apply uniform aspect-ratio-preserving transform
+    ctx.setTransform(
+      viewScale * currentDpr,
+      0,
+      0,
+      viewScale * currentDpr,
+      offsetX * currentDpr,
+      offsetY * currentDpr
+    );
 
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, WORLD_W, WORLD_H);
+    ctx.clip();
     if (state.screenShake > 0.1 && !state.bossMode) {
       const sx = (Math.random() - 0.5) * state.screenShake;
       const sy = (Math.random() - 0.5) * state.screenShake;
@@ -1381,5 +1423,5 @@ export function createRenderer(canvas, viewport) {
     ctx.restore();
   }
 
-  return { resizeCanvas, render };
+  return { resizeCanvas, screenToWorld, render };
 }

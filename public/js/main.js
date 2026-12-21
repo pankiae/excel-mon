@@ -11,7 +11,7 @@ const net = createNetwork();
 
 window.addEventListener('resize', renderer.resizeCanvas);
 renderer.resizeCanvas();
-bindInput(canvas, net);
+bindInput(canvas, net, renderer);
 
 let lastTime = performance.now();
 document.addEventListener('visibilitychange', () => {

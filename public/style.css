@@ -342,7 +342,7 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #ffffff;
+  background: #e8ecf2;
 }
 
 #game-canvas {
@@ -388,6 +388,9 @@ html, body {
 
 .join-card {
   width: 340px;
+  max-width: 94vw;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
   background: #ffffff;
   border: 1px solid #d4d4d4;
   border-radius: 10px;
