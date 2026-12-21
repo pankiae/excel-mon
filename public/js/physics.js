@@ -94,6 +94,8 @@ export function tryMelee(emitMeleeHit) {
 }
 
 const BOW_RELOAD_TIME = 0.45;
+const STATE_SYNC_INTERVAL_MS = 33; // ~30Hz cap so 60Hz/120Hz/240Hz screens send identical traffic
+let lastStateEmitAt = 0;
 
 export function tryWebShot(emitFireWebShot) {
   const { me, mouse, webProjectiles } = state;
@@ -214,9 +216,10 @@ export function updatePhysics(dt, net) {
     me.skillCooldown = Math.max(0, me.skillCooldown - dt);
     updateHud();
   }
+  const reloadTime = state.myStyle === 'bender' ? 0.32 : BOW_RELOAD_TIME;
   if (me.webShotCooldown > 0) {
     me.webShotCooldown = Math.max(0, me.webShotCooldown - dt);
-    me.reloadProgress = 1 - me.webShotCooldown / BOW_RELOAD_TIME;
+    me.reloadProgress = Math.max(0, Math.min(1, 1 - me.webShotCooldown / reloadTime));
   } else {
     me.reloadProgress = 1;
   }
@@ -248,8 +251,8 @@ export function updatePhysics(dt, net) {
     me.vx *= Math.pow(isSlipping ? 0.32 : 0.0005, dt);
   }
 
-  // Run-slip water splash droplets kicking up at feet while sliding
-  if (isSlipping && Math.abs(me.vx) > 60 && Math.random() < 0.55) {
+  // Run-slip water splash droplets kicking up at feet while sliding (frame-rate independent)
+  if (isSlipping && Math.abs(me.vx) > 60 && Math.random() < 0.55 * dt * 60) {
     state.particles.push({
       x: me.x,
       y: me.y + PLAYER_HALF_H - 2,
@@ -413,8 +416,8 @@ export function updatePhysics(dt, net) {
     p.y += p.vy * dt;
     p.life -= dt;
 
-    // Elemental trail particle
-    if (Math.random() < 0.65) {
+    // Elemental trail particle (frame-rate independent)
+    if (Math.random() < 0.65 * dt * 60) {
       const pColors = { fire: '#fb923c', water: '#38bdf8', earth: '#a8a29e', air: '#5eead4' };
       state.particles.push({
         x: p.x,
@@ -526,7 +529,7 @@ export function updatePhysics(dt, net) {
       state.lavaPools.splice(i, 1);
       continue;
     }
-    if (Math.random() < 0.35) {
+    if (Math.random() < 0.35 * dt * 60) {
       state.particles.push({
         x: pool.x + (Math.random() - 0.5) * pool.r * 1.8,
         y: pool.y,
@@ -557,10 +560,15 @@ export function updatePhysics(dt, net) {
       continue;
     }
     if (rz.ownerId === myId && nowMs - rz.lastTick >= 1150) {
+      const rx = rz.r;
+      const ry = rz.r * 0.28;
       for (const opp of enemies) {
-        const inWidth = Math.abs(opp.x - rz.x) <= rz.r + PLAYER_R * 0.5;
-        const inRainColumn = opp.y >= HEADER_H && opp.y <= rz.y + 24;
-        if (inWidth && inRainColumn) {
+        const feetY = opp.y + PLAYER_HALF_H;
+        const inPuddle =
+          Math.abs(opp.x - rz.x) <= rx &&
+          feetY >= rz.y - ry &&
+          opp.y <= rz.y + ry;
+        if (inPuddle) {
           rz.lastTick = nowMs;
           const slipDir = (opp.vx || (opp.x >= rz.x ? 1 : -1)) >= 0 ? 1 : -1;
           net.emitRainSlipHit(opp.id, slipDir);
@@ -592,7 +600,8 @@ export function updatePhysics(dt, net) {
     if (hitEffects[i].life <= 0) hitEffects.splice(i, 1);
   }
 
-  if (myId && isAlive) {
+  if (myId && isAlive && (nowMs - lastStateEmitAt >= STATE_SYNC_INTERVAL_MS)) {
+    lastStateEmitAt = nowMs;
     net.emitPlayerState({
       x: me.x,
       y: me.y,
