@@ -2,6 +2,11 @@ const MAX_HP = 100;
 const MAX_PER_TEAM = 4;
 const VALID_ELEMENTS = ['fire', 'water', 'earth', 'air'];
 const VALID_STYLES = ['striker', 'acrobat', 'sentinel', 'bender'];
+const VALID_MAPS = ['sheet1', 'sheet2', 'sheet3'];
+
+function sanitizeMap(m) {
+  return VALID_MAPS.includes(m) ? m : 'sheet1';
+}
 
 function sanitizeElement(el) {
   return VALID_ELEMENTS.includes(el) ? el : 'fire';
@@ -32,6 +37,12 @@ function getOrCreateRoom(roomId, hostId = null) {
       hostId,
       players: {},
       rockWalls: [],
+      cellPickups: [],
+      mapId: 'sheet1',
+      maxRounds: 3,
+      roundStartedAt: 0,
+      suddenDeathLevel: 0,
+      lastPickupAt: 0,
       scores: { A: 0, B: 0 },
       round: 1,
       roundOver: false,
@@ -133,7 +144,14 @@ function createPlayer(socketId, name, team, slotIndex, element = 'fire', style =
     web: null,
     wallCling: 0,
     attacking: false,
-    webbedUntil: 0
+    webbedUntil: 0,
+    stats: {
+      damageDealt: 0,
+      kos: 0,
+      shotsFired: 0,
+      shotsHit: 0,
+      pickups: 0
+    }
   };
 }
 
@@ -153,6 +171,10 @@ function getPublicRoomState(room) {
   return {
     players: room.players,
     rockWalls: room.rockWalls || [],
+    cellPickups: room.cellPickups || [],
+    mapId: room.mapId || 'sheet1',
+    maxRounds: room.maxRounds || 3,
+    suddenDeathLevel: room.suddenDeathLevel || 0,
     hostId: room.hostId,
     canStart: canStartMatch(room),
     scores: room.scores,
@@ -170,6 +192,10 @@ function resetPlayersForNextRound(room) {
   room.round += 1;
   room.roundOver = false;
   room.rockWalls = [];
+  room.cellPickups = [];
+  room.roundStartedAt = Date.now();
+  room.suddenDeathLevel = 0;
+  room.lastPickupAt = Date.now();
   room.formula = `=FIGHT(TeamA, TeamB) // Round ${room.round}`;
 
   for (const p of Object.values(room.players)) {
@@ -186,6 +212,32 @@ function resetPlayersForNextRound(room) {
   }
 }
 
+function resetRoomToLobby(room) {
+  room.phase = 'lobby';
+  room.round = 1;
+  room.roundOver = false;
+  room.scores = { A: 0, B: 0 };
+  room.rockWalls = [];
+  room.cellPickups = [];
+  room.suddenDeathLevel = 0;
+  room.roundStartedAt = 0;
+  room.formula = '=LOBBY("Match finished! Ready up for a new match")';
+  for (const p of Object.values(room.players)) {
+    const spawn = getSpawnForTeam(p.team, p.slotIndex);
+    p.x = spawn.x;
+    p.y = spawn.y;
+    p.vx = 0;
+    p.vy = 0;
+    p.facing = spawn.facing;
+    p.hp = MAX_HP;
+    p.ready = false;
+    p.lastHitAt = 0;
+    p.web = null;
+    p.attacking = false;
+    p.stats = { damageDealt: 0, kos: 0, shotsFired: 0, shotsHit: 0, pickups: 0 };
+  }
+}
+
 function getAllRooms() {
   return rooms.values();
 }
@@ -195,8 +247,10 @@ module.exports = {
   MAX_PER_TEAM,
   VALID_ELEMENTS,
   VALID_STYLES,
+  VALID_MAPS,
   sanitizeElement,
   sanitizeStyle,
+  sanitizeMap,
   getOrCreateRoom,
   getRoom,
   getAllRooms,
@@ -208,5 +262,6 @@ module.exports = {
   createPlayer,
   canStartMatch,
   getPublicRoomState,
-  resetPlayersForNextRound
+  resetPlayersForNextRound,
+  resetRoomToLobby
 };

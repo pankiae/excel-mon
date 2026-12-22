@@ -1,4 +1,5 @@
 import { state } from './state.js';
+import { sfx } from './sfx.js';
 import {
   updateHud,
   setScores,
@@ -371,24 +372,30 @@ export function createNetwork() {
     }
   });
 
-  socket.on('hitApplied', ({ attackerId, targetId, damage, kx, ky, slipMs, knockdownMs, targetHp, formula }) => {
+  socket.on('hitApplied', ({ attackerId, targetId, damage, kx, ky, slipMs, knockdownMs, slowMs, targetHp, formula }) => {
     if (!state.bossMode) setFormula(formula);
     if (state.players[targetId]) {
       state.players[targetId].hp = targetHp;
       if (slipMs) state.players[targetId].slippingUntil = performance.now() + slipMs;
       if (knockdownMs) state.players[targetId].knockdownUntil = performance.now() + knockdownMs;
+      if (slowMs) state.players[targetId].webbedUntil = performance.now() + slowMs;
     }
     if (targetId === state.myId) {
       state.me.hp = targetHp;
-      state.me.vx += kx;
-      state.me.vy += ky;
+      if (performance.now() >= (state.me.invulnUntil || 0)) {
+        state.me.vx += kx || 0;
+        state.me.vy += ky || 0;
+      }
       state.me.web = null;
       if (slipMs) state.me.slippingUntil = performance.now() + slipMs;
       if (knockdownMs) state.me.knockdownUntil = performance.now() + knockdownMs;
+      if (slowMs) state.me.webbedUntil = performance.now() + slowMs;
       state.screenShake = Math.max(state.screenShake, damage >= 14 ? 8 : 4);
+      sfx.playHit();
     }
     if (attackerId === state.myId) {
       state.screenShake = Math.max(state.screenShake, 3);
+      sfx.playPunch();
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
     if (t && !document.hidden) {
@@ -524,11 +531,86 @@ export function createNetwork() {
     }
   });
 
-  socket.on('roundEnd', ({ winnerTeam, scores, formula }) => {
+  socket.on('mapChanged', ({ mapId, formula }) => {
+    state.mapId = mapId || 'sheet1';
+    if (!state.bossMode && formula) setFormula(formula);
+    document.querySelectorAll('.sheet-tab[data-map]').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.map === state.mapId);
+    });
+  });
+
+  socket.on('cellPickupSpawned', ({ pickup }) => {
+    if (pickup) state.cellPickups.push(pickup);
+  });
+
+  socket.on('cellPickupClaimed', ({ pickupId, playerId, type, formula }) => {
+    state.cellPickups = state.cellPickups.filter(cp => cp.id !== pickupId);
+    if (!state.bossMode && formula) setFormula(formula);
+    sfx.playPickup(type);
+    if (type === 'speed' && playerId === state.myId) {
+      state.me.speedBoostUntil = performance.now() + 6000;
+      state.hitEffects.push({ x: state.me.x, y: state.me.y, text: 'SPEED x2!', life: 0.9, color: '#2563eb' });
+    } else if (type === 'freeze' && playerId !== state.myId) {
+      const claimer = state.players[playerId];
+      if (claimer && claimer.team !== state.myTeam && Math.hypot(claimer.x - state.me.x, claimer.y - state.me.y) < 260) {
+        state.me.frozenUntil = performance.now() + 2200;
+        state.hitEffects.push({ x: state.me.x, y: state.me.y, text: 'FROZEN!', life: 0.9, color: '#0891b2' });
+      }
+    }
+  });
+
+  socket.on('comboSpawned', ({ combo, formula }) => {
+    if (!state.bossMode && formula) setFormula(formula);
+    if (combo) {
+      state.combos.push({ ...combo, lastTick: 0 });
+      sfx.playCombo(combo.type);
+    }
+  });
+
+  socket.on('suddenDeathUpdate', ({ level, formula }) => {
+    state.suddenDeathLevel = level || 0;
+    if (!state.bossMode && formula) setFormula(formula);
+    state.screenShake = Math.max(state.screenShake, 7);
+  });
+
+  socket.on('roundsChanged', ({ maxRounds, formula }) => {
+    if (!state.bossMode && formula) setFormula(formula);
+    document.querySelectorAll('#rounds-picker [data-rounds]').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.rounds) === Number(maxRounds));
+    });
+  });
+
+  socket.on('matchEndedToLobby', (roomState) => {
+    state.roundOver = false;
+    state.phase = 'lobby';
+    state.rockWalls = [];
+    state.cyclones = [];
+    state.lavaBalls = [];
+    state.lavaPools = [];
+    state.rainZones = [];
+    state.cellPickups = [];
+    state.combos = [];
+    state.suddenDeathLevel = 0;
+    hideBanner();
+    if (typeof window.hideMatchStatsModal === 'function') {
+      window.hideMatchStatsModal();
+    }
+    syncRoomState(roomState);
+    if (joinModal) joinModal.classList.remove('hidden');
+    if (stepLobby) stepLobby.classList.remove('hidden');
+    updateHud();
+  });
+
+  socket.on('roundEnd', ({ winnerTeam, scores, formula, matchStats, matchOver, maxRounds }) => {
     state.roundOver = true;
+    state.matchStats = matchStats || [];
+    sfx.playKO();
     if (!state.bossMode) {
       setFormula(formula);
-      showBanner(`TEAM ${winnerTeam} WINS THE ROUND!`);
+      showBanner(matchOver ? `🏆 TEAM ${winnerTeam} WINS THE MATCH!` : `TEAM ${winnerTeam} WINS THE ROUND!`);
+      if (typeof window.showMatchStatsModal === 'function') {
+        window.showMatchStatsModal(winnerTeam, state.matchStats, matchOver, maxRounds);
+      }
     }
     setScores(scores);
   });
@@ -540,8 +622,14 @@ export function createNetwork() {
     state.lavaBalls = [];
     state.lavaPools = [];
     state.rainZones = [];
+    state.cellPickups = roomState.cellPickups || [];
+    state.combos = [];
+    state.suddenDeathLevel = roomState.suddenDeathLevel || 0;
     state.elementalFx = [];
     hideBanner();
+    if (typeof window.hideMatchStatsModal === 'function') {
+      window.hideMatchStatsModal();
+    }
     syncRoomState(roomState);
     const p = state.players[state.myId];
     if (p) {
@@ -567,6 +655,12 @@ export function createNetwork() {
     emitCycloneHit: (targetId) => socket.emit('cycloneHit', { targetId }),
     emitLavaBurnHit: (targetId) => socket.emit('lavaBurnHit', { targetId }),
     emitRainSlipHit: (targetId, slipDir) => socket.emit('rainSlipHit', { targetId, slipDir }),
-    emitSelfHeal: (amount) => socket.emit('selfHeal', { amount })
+    emitSelfHeal: (amount) => socket.emit('selfHeal', { amount }),
+    emitSelectMap: (mapId) => socket.emit('selectMap', { mapId }),
+    emitSelectRounds: (maxRounds) => socket.emit('selectRounds', { maxRounds }),
+    emitClaimCellPickup: (pickupId) => socket.emit('claimCellPickup', { pickupId }),
+    emitElementalCombo: (payload) => socket.emit('elementalCombo', payload),
+    emitComboHit: (targetId, type) => socket.emit('comboHit', { targetId, type }),
+    emitSuddenDeathHit: () => socket.emit('suddenDeathHit')
   };
 }
