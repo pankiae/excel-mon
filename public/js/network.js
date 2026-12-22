@@ -269,6 +269,14 @@ export function createNetwork() {
         : '';
     }
 
+    // Lock bottom sheet map tabs once match countdown/intro/play starts
+    const tabsLocked = phase !== 'lobby';
+    document.querySelectorAll('.sheet-tab[data-map]').forEach((tab) => {
+      tab.style.cursor = tabsLocked ? 'not-allowed' : 'pointer';
+      tab.style.opacity = tabsLocked && !tab.classList.contains('active') ? '0.55' : '1';
+      tab.title = tabsLocked ? 'Map locked during match' : '';
+    });
+
     // Update 5-second countdown bar
     if (phase === 'countdown' && countdown > 0) {
       countdownBar.classList.remove('hidden');

@@ -19,9 +19,10 @@ if (btnSfxToggle) {
   });
 }
 
-// Wire bottom Excel sheet tabs for map selection
+// Wire bottom Excel sheet tabs for map selection (only allowed in lobby before match starts)
 document.querySelectorAll('.sheet-tab[data-map]').forEach((tab) => {
   tab.addEventListener('click', () => {
+    if (state.phase !== 'lobby') return;
     const mapId = tab.dataset.map;
     if (mapId) net.emitSelectMap(mapId);
   });

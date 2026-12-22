@@ -694,8 +694,7 @@ function registerSocketHandlers(io) {
 
     socket.on('selectMap', ({ mapId }) => {
       const room = currentRoomId && getRoom(currentRoomId);
-      if (!room) return;
-      if (room.phase !== 'lobby' && room.hostId !== socket.id) return;
+      if (!room || room.phase !== 'lobby') return;
       room.mapId = sanitizeMap(mapId);
       const mapNames = { sheet1: 'Sheet1 (Blank)', sheet2: 'Sheet2 (Merged Cells)', sheet3: 'Sheet3 (Pivot Table)' };
       room.formula = `=SHEET("${mapNames[room.mapId]}")`;
