@@ -19,7 +19,7 @@ export const earthAvatar = {
     cooldown: 4.0
   },
   audio: {
-    shot: { url: 'avatars/earth/audio/shot.mp3', targetDuration: 0.5, fadeOut: 0.06, gain: 0.9 },
-    skill: { url: 'avatars/earth/audio/skill.mp3', maxDuration: 1.8, fadeOut: 0.35, gain: 0.95 }
+    shot: { url: 'avatars/earth/audio/shot.mp3?v=2', targetDuration: 0.5, fadeOut: 0.06, gain: 0.95 },
+    skill: { url: 'avatars/earth/audio/skill.mp3?v=2', maxDuration: 2.2, fadeOut: 0.4, gain: 0.95 }
   }
 };
