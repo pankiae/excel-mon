@@ -1,7 +1,7 @@
 import { COLS, ROWS, HEADER_W, HEADER_H, CELL_W, CELL_H, WORLD_W, WORLD_H } from './config.js';
 import { state } from './state.js';
 import { setCellCoord, setBossModeUI } from './hud.js';
-import { tryJump, tryAttachWeb, tryMelee, tryWebShot, tryElementalSkill } from './physics.js';
+import { tryJump, tryDash, tryAttachWeb, tryMelee, tryWebShot, tryElementalSkill } from './physics.js';
 
 export function bindInput(canvas, net, renderer) {
   function screenToWorld(clientX, clientY) {
@@ -56,6 +56,9 @@ export function bindInput(canvas, net, renderer) {
     }
     if (k === 'q' && !state.roundOver) {
       tryElementalSkill(net.emitElementalSkill);
+    }
+    if (k === 'shift' && !state.roundOver) {
+      tryDash();
     }
   });
 

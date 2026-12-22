@@ -197,6 +197,11 @@
           </div>
           <div class="element-desc" id="style-desc">Striker: Fast 3-hit melee combos &amp; extended reach</div>
 
+          <div class="style-picker" id="rounds-picker" style="margin-top:4px;">
+            <button type="button" class="style-btn active" data-rounds="3">🏆 3 Rounds (Best of 3)</button>
+            <button type="button" class="style-btn" data-rounds="5">🏆 5 Rounds (Best of 5)</button>
+          </div>
+
           <div class="lobby-teams">
             <div class="team-col team-a-col">
               <div class="team-col-header team-a-hdr">
@@ -235,6 +240,29 @@
           </div>
         </div>
       </div>
+
+      <!-- Post-Game Excel Match Stats Sheet -->
+      <div id="match-stats-modal" class="hidden" style="position:fixed;inset:0;z-index:85;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);pointer-events:none;">
+        <div style="background:#fff;border:2px solid #188038;border-radius:6px;box-shadow:0 12px 32px rgba(0,0,0,0.28);min-width:460px;max-width:92vw;overflow:hidden;font-family:Calibri,Segoe UI,sans-serif;">
+          <div style="background:#188038;color:#fff;padding:8px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center;">
+            <span id="stats-title">📊 Round_Summary.xlsx</span>
+            <span style="font-size:12px;opacity:0.9;">Next round starting shortly...</span>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead>
+              <tr style="background:#f1f5f9;color:#334155;text-align:left;">
+                <th style="padding:6px 10px;border:1px solid #cbd5e1;">Player</th>
+                <th style="padding:6px 10px;border:1px solid #cbd5e1;">Team</th>
+                <th style="padding:6px 10px;border:1px solid #cbd5e1;">Damage</th>
+                <th style="padding:6px 10px;border:1px solid #cbd5e1;">KOs</th>
+                <th style="padding:6px 10px;border:1px solid #cbd5e1;">Acc %</th>
+                <th style="padding:6px 10px;border:1px solid #cbd5e1;">Pickups</th>
+              </tr>
+            </thead>
+            <tbody id="stats-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </main>
 
     <!-- Authentic Bottom Sheet Tabs -->
@@ -242,15 +270,19 @@
       <div class="tabs-left">
         <span class="tab-icon">+</span>
         <span class="tab-icon">☰</span>
-        <div class="sheet-tab active">
+        <div class="sheet-tab active" data-map="sheet1" style="cursor:pointer;" title="Blank Grid Arena">
           <span>Sheet1</span>
           <span class="tab-caret">▾</span>
         </div>
-        <div class="sheet-tab">
-          <span>Summary</span>
+        <div class="sheet-tab" data-map="sheet2" style="cursor:pointer;" title="Merged Cells Cover Arena">
+          <span>Merged Cells</span>
+        </div>
+        <div class="sheet-tab" data-map="sheet3" style="cursor:pointer;" title="Pivot Table Spring Platforms">
+          <span>Pivot Table</span>
         </div>
       </div>
       <div class="tabs-right">
+        <button id="btn-sfx-toggle" type="button" style="background:transparent;border:1px solid #cbd5e1;border-radius:3px;padding:1px 7px;font-size:11px;cursor:pointer;color:#334155;margin-right:8px;" title="Toggle Fighting SFX (Auto-mutes in Boss Mode)">🔊 SFX On</button>
         <span id="status-text">Connecting...</span>
         <span class="grid-info">Fixed 20×28</span>
       </div>

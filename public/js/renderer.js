@@ -8,7 +8,8 @@ import {
   WORLD_W,
   WORLD_H,
   PLAYER_R,
-  blocks
+  blocks,
+  MAPS
 } from './config.js';
 import { state } from './state.js';
 import { renderStudyPlan } from './bossMode.js';
@@ -1204,6 +1205,128 @@ export function createRenderer(canvas, viewport) {
         ctx.stroke();
       }
 
+      ctx.restore();
+    }
+
+    // 7a6. Active Map Blocks (Sheet2 Merged Cells & Sheet3 Pivot Table)
+    const activeMap = MAPS[state.mapId] || MAPS.sheet1;
+    if (activeMap.blocks && activeMap.blocks.length > 0) {
+      for (const b of activeMap.blocks) {
+        ctx.save();
+        if (b.bounce) {
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeStyle = '#059669';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+          ctx.fillStyle = '#065f46';
+          ctx.font = 'bold 10px Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(b.label || '▲ PIVOT', b.x + b.w / 2, b.y + b.h / 2);
+        } else {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+          ctx.fillStyle = '#334155';
+          ctx.font = 'bold 10px Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(b.label || 'MERGED', b.x + b.w / 2, b.y + b.h / 2);
+        }
+        ctx.restore();
+      }
+    }
+
+    // 7a7. Sudden Death #N/A Danger Zones
+    if (state.suddenDeathLevel > 0) {
+      const sd = state.suddenDeathLevel;
+      const pulse = 0.18 + Math.sin(nowSec * 5) * 0.06;
+      ctx.save();
+      ctx.fillStyle = `rgba(220, 38, 38, ${pulse})`;
+      // Left & right deleted columns
+      const sideW = sd * CELL_W;
+      ctx.fillRect(HEADER_W, HEADER_H, sideW, WORLD_H - HEADER_H);
+      ctx.fillRect(WORLD_W - sideW, HEADER_H, sideW, WORLD_H - HEADER_H);
+      // Rising bottom rows
+      const botH = sd * CELL_H;
+      ctx.fillRect(HEADER_W + sideW, WORLD_H - botH, WORLD_W - HEADER_W - sideW * 2, botH);
+
+      ctx.fillStyle = 'rgba(185, 28, 28, 0.72)';
+      ctx.font = 'bold 10px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let c = 0; c < sd; c++) {
+        for (let r = 1; r < ROWS; r += 3) {
+          ctx.fillText('#N/A', HEADER_W + c * CELL_W + CELL_W / 2, HEADER_H + r * CELL_H + CELL_H / 2);
+          ctx.fillText('#N/A', HEADER_W + (COLS - 1 - c) * CELL_W + CELL_W / 2, HEADER_H + r * CELL_H + CELL_H / 2);
+        }
+      }
+      for (let r = ROWS - sd; r < ROWS; r++) {
+        for (let c = sd; c < COLS - sd; c += 2) {
+          ctx.fillText('#N/A', HEADER_W + c * CELL_W + CELL_W / 2, HEADER_H + r * CELL_H + CELL_H / 2);
+        }
+      }
+      ctx.restore();
+    }
+
+    // 7a8. Interactive Cell Hazards & Power-Ups
+    for (const cp of state.cellPickups) {
+      const cx = HEADER_W + cp.c * CELL_W;
+      const cy = HEADER_H + cp.r * CELL_H;
+      const pulse = 0.75 + Math.sin(nowSec * 6) * 0.25;
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = cp.type === 'hazard' ? 'rgba(220, 38, 38, 0.22)' :
+                      cp.type === 'heal' ? 'rgba(22, 163, 74, 0.22)' :
+                      cp.type === 'speed' ? 'rgba(37, 99, 235, 0.22)' : 'rgba(8, 145, 178, 0.22)';
+      ctx.fillRect(cx + 1, cy + 1, CELL_W - 2, CELL_H - 2);
+      ctx.strokeStyle = cp.color || '#16a34a';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx + 1, cy + 1, CELL_W - 2, CELL_H - 2);
+      ctx.fillStyle = cp.color || '#16a34a';
+      ctx.font = 'bold 9.5px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cp.label, cx + CELL_W / 2, cy + CELL_H / 2);
+      ctx.restore();
+    }
+
+    // 7a9. Elemental Combos (Steam Cloud, Fire Tornado, Mud Trap)
+    for (const cb of state.combos) {
+      const rem = Math.max(0, (cb.expiresAt - nowWallMs) / 6000);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, 0.35 + rem * 0.65);
+      if (cb.type === 'steam') {
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+        for (let k = 0; k < 5; k++) {
+          const ox = Math.cos(nowSec * 1.5 + k * 1.3) * (cb.r * 0.35);
+          const oy = Math.sin(nowSec * 1.2 + k * 1.7) * (cb.r * 0.25);
+          ctx.beginPath();
+          ctx.arc(cb.x + ox, cb.y + oy, cb.r * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (cb.type === 'fire_tornado') {
+        for (let k = 0; k < 6; k++) {
+          const yOff = -40 + k * 14;
+          const w = 18 + (5 - k) * 9;
+          ctx.strokeStyle = k % 2 === 0 ? '#f97316' : '#facc15';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.ellipse(cb.x + Math.sin(nowSec * 12 + k) * 6, cb.y + yOff, w, 7, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (cb.type === 'mud') {
+        ctx.fillStyle = 'rgba(120, 53, 15, 0.58)';
+        ctx.beginPath();
+        ctx.ellipse(cb.x, cb.y, cb.r, cb.r * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(180, 83, 9, 0.8)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
       ctx.restore();
     }
 

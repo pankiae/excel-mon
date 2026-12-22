@@ -1,6 +1,8 @@
 import {
+  COLS,
   HEADER_W,
   HEADER_H,
+  CELL_W,
   CELL_H,
   ROWS,
   WORLD_W,
@@ -11,10 +13,38 @@ import {
   JUMP_SPEED,
   CLIMB_SPEED,
   PLAYER_R,
-  PLAYER_HALF_H
+  PLAYER_HALF_H,
+  MAPS
 } from './config.js';
 import { state } from './state.js';
 import { updateHud } from './hud.js';
+import { sfx } from './sfx.js';
+import { getAvatar } from '../avatars/index.js';
+
+export function tryDash() {
+  const { me } = state;
+  if (me.hp <= 0 || me.dashCooldown > 0) return;
+  if (performance.now() < (me.frozenUntil || 0)) return;
+  const now = performance.now();
+  me.dashCooldown = 1.6;
+  me.dashUntil = now + 180;
+  me.invulnUntil = now + 240;
+  me.vx = (me.facing || 1) * 760;
+  me.vy = Math.min(me.vy, -40);
+  sfx.playDash();
+  for (let i = 0; i < 8; i++) {
+    state.particles.push({
+      x: me.x - me.facing * 8,
+      y: me.y + (Math.random() - 0.5) * 26,
+      vx: -me.facing * (120 + Math.random() * 140),
+      vy: (Math.random() - 0.5) * 60,
+      r: 3 + Math.random() * 2,
+      color: '#e2e8f0',
+      life: 0.25,
+      maxLife: 0.25
+    });
+  }
+}
 
 export function tryJump() {
   const { me } = state;
@@ -27,14 +57,17 @@ export function tryJump() {
     return;
   }
   if (me.onGround || me.climbing) {
-    me.vy = JUMP_SPEED * jumpMult;
+    const boostMult = performance.now() < (me.speedBoostUntil || 0) ? 1.12 : 1;
+    me.vy = JUMP_SPEED * jumpMult * boostMult;
     me.onGround = false;
     me.climbing = false;
     me.jumpsLeft = isAcrobat ? 1 : 0;
+    sfx.playJump();
   } else if (isAcrobat && me.jumpsLeft > 0) {
     // Acrobat mid-air double jump!
     me.vy = JUMP_SPEED * 1.05;
     me.jumpsLeft -= 1;
+    sfx.playJump();
     state.particles.push({ x: me.x, y: me.y + 18, vx: -60, vy: 20, r: 4, color: '#6366f1', life: 0.25, maxLife: 0.25 });
     state.particles.push({ x: me.x, y: me.y + 18, vx: 60, vy: 20, r: 4, color: '#6366f1', life: 0.25, maxLife: 0.25 });
   }
@@ -53,6 +86,7 @@ export function tryAttachWeb(tx, ty) {
     };
     me.onGround = false;
     me.climbing = false;
+    sfx.playWebZip();
   }
 }
 
@@ -65,6 +99,7 @@ export function tryMelee(emitMeleeHit) {
   me.comboStep = ((me.comboStep || 0) + 1) % 3;
   me.attackTimer = 0.18;
   me.attackCooldown = style === 'striker' ? 0.26 : 0.38;
+  sfx.playSwing(Boolean(me.web) || (style === 'striker' && me.comboStep === 2));
 
   const reach = style === 'striker' ? 76 : 68;
   const kbMult = style === 'sentinel' ? 1.3 : 1;
@@ -109,8 +144,7 @@ export function tryWebShot(emitFireWebShot) {
 
   const angle = Math.atan2(mouse.y - me.y, mouse.x - me.x);
   const el = state.myElement || 'fire';
-  const speedMap = { fire: 1280, water: 1120, earth: 980, air: 1520 };
-  const speed = speedMap[el] || 1250;
+  const speed = getAvatar(el).projectile.speed || 1250;
   const proj = {
     x: me.x + Math.cos(angle) * 20,
     y: me.y + Math.sin(angle) * 20,
@@ -120,6 +154,7 @@ export function tryWebShot(emitFireWebShot) {
     life: 1.0
   };
   webProjectiles.push({ ...proj, fromMe: true });
+  sfx.playShoot(el);
   emitFireWebShot(proj);
 }
 
@@ -130,6 +165,7 @@ export function tryElementalSkill(emitElementalSkill) {
 
   const el = state.myElement || 'fire';
   me.skillCooldown = state.myStyle === 'bender' ? 3.0 : 4.0;
+  sfx.playSkill(el);
   updateHud();
 
   if (el === 'fire') {
@@ -199,13 +235,19 @@ export function updatePhysics(dt, net) {
   }
 
   if (isAlive) {
-  const isWebbed = performance.now() < me.webbedUntil;
-  const isSpun = performance.now() < (me.spunUntil || 0);
-  const isSlipping = performance.now() < (me.slippingUntil || 0);
-  const isKnockedDown = performance.now() < (me.knockdownUntil || 0);
-  const isFireFlow = performance.now() < (me.fireFlowUntil || 0);
+  const nowPerf = performance.now();
+  const isWebbed = nowPerf < me.webbedUntil;
+  const isSpun = nowPerf < (me.spunUntil || 0);
+  const isSlipping = nowPerf < (me.slippingUntil || 0);
+  const isKnockedDown = nowPerf < (me.knockdownUntil || 0);
+  const isFrozen = nowPerf < (me.frozenUntil || 0);
+  const isDashing = nowPerf < (me.dashUntil || 0);
+  const isSpeedBoost = nowPerf < (me.speedBoostUntil || 0);
+  const isFireFlow = nowPerf < (me.fireFlowUntil || 0);
   const styleSpeed = state.myStyle === 'acrobat' ? 1.12 : 1;
-  const speedMult = (isSpun ? 0.25 : isWebbed ? 0.45 : 1) * (isFireFlow ? 1.25 : 1) * styleSpeed;
+  const speedMult = (isFrozen ? 0 : isSpun ? 0.25 : isWebbed ? 0.45 : 1) * (isFireFlow ? 1.25 : 1) * (isSpeedBoost ? 1.4 : 1) * styleSpeed;
+
+  if (me.dashCooldown > 0) me.dashCooldown = Math.max(0, me.dashCooldown - dt);
 
   if (me.attackTimer > 0) {
     me.attackTimer -= dt;
@@ -234,10 +276,10 @@ export function updatePhysics(dt, net) {
     me.bowRelease = Math.max(0, me.bowRelease - dt * 6.5);
   }
 
-  const moveLeft = !isKnockedDown && (keys['a'] || keys['arrowleft']);
-  const moveRight = !isKnockedDown && (keys['d'] || keys['arrowright']);
-  const climbUp = !isKnockedDown && (keys['w'] || keys['arrowup']);
-  const climbDown = !isKnockedDown && (keys['s'] || keys['arrowdown']);
+  const moveLeft = !isKnockedDown && !isFrozen && (keys['a'] || keys['arrowleft']);
+  const moveRight = !isKnockedDown && !isFrozen && (keys['d'] || keys['arrowright']);
+  const climbUp = !isKnockedDown && !isFrozen && (keys['w'] || keys['arrowup']);
+  const climbDown = !isKnockedDown && !isFrozen && (keys['s'] || keys['arrowdown']);
 
   // Horizontal movement (low-traction wet-floor sliding & run-slip when slipping)
   const traction = isSlipping ? 0.42 : 1;
@@ -265,7 +307,7 @@ export function updatePhysics(dt, net) {
     });
   }
 
-  if (!me.web) {
+  if (!me.web && !isDashing) {
     const maxVx = MAX_MOVE_SPEED * speedMult * (isSlipping ? 1.35 : 1);
     me.vx = Math.max(-maxVx, Math.min(maxVx, me.vx));
   }
@@ -355,6 +397,58 @@ export function updatePhysics(dt, net) {
 
   } // end if (isAlive)
 
+  // Map blocks collision (Sheet2 Merged Cells & Sheet3 Pivot Table spring platforms)
+  const activeMap = MAPS[state.mapId] || MAPS.sheet1;
+  if (isAlive && activeMap.blocks && activeMap.blocks.length > 0) {
+    for (const b of activeMap.blocks) {
+      if (
+        me.x + PLAYER_R > b.x &&
+        me.x - PLAYER_R < b.x + b.w &&
+        me.y + PLAYER_HALF_H > b.y &&
+        me.y - PLAYER_HALF_H < b.y + b.h
+      ) {
+        if (b.bounce && me.vy >= 0 && (me.y + PLAYER_HALF_H) - b.y <= 18) {
+          me.y = b.y - PLAYER_HALF_H;
+          me.vy = -640;
+          me.onGround = false;
+          sfx.playJump();
+          for (let k = 0; k < 6; k++) {
+            state.particles.push({
+              x: me.x + (Math.random() - 0.5) * 24,
+              y: b.y,
+              vx: (Math.random() - 0.5) * 120,
+              vy: -60 - Math.random() * 80,
+              r: 3,
+              color: '#10b981',
+              life: 0.3,
+              maxLife: 0.3
+            });
+          }
+        } else if (b.solid) {
+          const overlapLeft = (me.x + PLAYER_R) - b.x;
+          const overlapRight = (b.x + b.w) - (me.x - PLAYER_R);
+          const overlapTop = (me.y + PLAYER_HALF_H) - b.y;
+          const overlapBottom = (b.y + b.h) - (me.y - PLAYER_HALF_H);
+          const minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+          if (minOverlap === overlapTop && me.vy >= 0) {
+            me.y = b.y - PLAYER_HALF_H;
+            me.vy = 0;
+            me.onGround = true;
+          } else if (minOverlap === overlapBottom && me.vy < 0) {
+            me.y = b.y + b.h + PLAYER_HALF_H;
+            me.vy = 0;
+          } else if (minOverlap === overlapLeft) {
+            me.x = b.x - PLAYER_R;
+            me.vx = Math.min(0, me.vx);
+          } else if (minOverlap === overlapRight) {
+            me.x = b.x + b.w + PLAYER_R;
+            me.vx = Math.max(0, me.vx);
+          }
+        }
+      }
+    }
+  }
+
   // Expire temporary Earth Rock Walls & collide local player (if alive) with them
   const nowMs = Date.now();
   for (let i = state.rockWalls.length - 1; i >= 0; i--) {
@@ -418,14 +512,14 @@ export function updatePhysics(dt, net) {
 
     // Elemental trail particle (frame-rate independent)
     if (Math.random() < 0.65 * dt * 60) {
-      const pColors = { fire: '#fb923c', water: '#38bdf8', earth: '#a8a29e', air: '#5eead4' };
+      const pColor = getAvatar(p.element || 'fire').colors.particle || '#fb923c';
       state.particles.push({
         x: p.x,
         y: p.y,
         vx: (Math.random() - 0.5) * 40,
         vy: (Math.random() - 0.5) * 40,
         r: 2.6,
-        color: pColors[p.element || 'fire'] || '#fb923c',
+        color: pColor,
         life: 0.2,
         maxLife: 0.2
       });
@@ -504,6 +598,7 @@ export function updatePhysics(dt, net) {
         expiresAt: nowMs + 3500,
         lastTick: 0
       });
+      sfx.playFireWoodBurn(3.5);
       // Molotov burst sparks
       for (let k = 0; k < 10; k++) {
         const a = (Math.PI * 2 * k) / 10;
@@ -574,6 +669,94 @@ export function updatePhysics(dt, net) {
           net.emitRainSlipHit(opp.id, slipDir);
           break;
         }
+      }
+    }
+  }
+
+  // Interactive Cell Hazards & Power-Ups collision
+  for (let i = state.cellPickups.length - 1; i >= 0; i--) {
+    const cp = state.cellPickups[i];
+    if (nowMs >= cp.expiresAt) {
+      state.cellPickups.splice(i, 1);
+      continue;
+    }
+    if (isAlive && !cp.claimed) {
+      const cx = HEADER_W + cp.c * CELL_W + CELL_W / 2;
+      const cy = HEADER_H + cp.r * CELL_H + CELL_H / 2;
+      if (Math.abs(me.x - cx) < CELL_W * 0.65 && Math.abs(me.y - cy) < CELL_H * 1.1) {
+        cp.claimed = true;
+        net.emitClaimCellPickup(cp.id);
+      }
+    }
+  }
+
+  // Elemental Combos detection (Water+Fire = Steam, Air+Fire = Fire Tornado, Water+Earth = Mud)
+  for (const rz of state.rainZones) {
+    if (rz.ownerId === myId && !rz.comboTriggered) {
+      for (const pool of state.lavaPools) {
+        if (Math.hypot(rz.x - pool.x, rz.y - pool.y) < rz.r + pool.r) {
+          rz.comboTriggered = true;
+          net.emitElementalCombo({ type: 'steam', x: (rz.x + pool.x) / 2, y: (rz.y + pool.y) / 2 });
+          break;
+        }
+      }
+      if (!rz.comboTriggered) {
+        for (const w of state.rockWalls) {
+          const wx = w.x + w.w / 2;
+          const wy = w.y + w.h / 2;
+          if (Math.hypot(rz.x - wx, rz.y - wy) < rz.r + 65) {
+            rz.comboTriggered = true;
+            net.emitElementalCombo({ type: 'mud', x: rz.x, y: rz.y });
+            break;
+          }
+        }
+      }
+    }
+  }
+  for (const cyc of state.cyclones) {
+    if (cyc.ownerId === myId && !cyc.comboTriggered) {
+      for (const pool of state.lavaPools) {
+        if (Math.hypot(cyc.x - pool.x, cyc.y - pool.y) < cyc.r + pool.r) {
+          cyc.comboTriggered = true;
+          net.emitElementalCombo({ type: 'fire_tornado', x: cyc.x, y: cyc.y, vx: cyc.vx * 1.1, vy: cyc.vy });
+          break;
+        }
+      }
+    }
+  }
+
+  // Update active Elemental Combos
+  for (let i = state.combos.length - 1; i >= 0; i--) {
+    const cb = state.combos[i];
+    if (nowMs >= cb.expiresAt) {
+      state.combos.splice(i, 1);
+      continue;
+    }
+    if (cb.type === 'fire_tornado') {
+      cb.x += (cb.vx || 0) * dt;
+      cb.y += (cb.vy || 0) * dt;
+    }
+    if (cb.ownerId === myId && nowMs - (cb.lastTick || 0) >= 850) {
+      for (const opp of enemies) {
+        if (Math.hypot(cb.x - opp.x, cb.y - opp.y) < cb.r + PLAYER_R) {
+          cb.lastTick = nowMs;
+          net.emitComboHit(opp.id, cb.type);
+          break;
+        }
+      }
+    }
+  }
+
+  // Sudden Death #N/A danger zone check
+  if (isAlive && state.suddenDeathLevel > 0 && performance.now() >= (me.invulnUntil || 0)) {
+    const sd = state.suddenDeathLevel;
+    const minX = HEADER_W + sd * CELL_W;
+    const maxX = HEADER_W + (COLS - sd) * CELL_W;
+    const maxY = HEADER_H + (ROWS - sd) * CELL_H;
+    if (me.x < minX || me.x > maxX || me.y > maxY) {
+      if (nowMs - (state.lastSuddenDeathHitAt || 0) >= 1200) {
+        state.lastSuddenDeathHitAt = nowMs;
+        net.emitSuddenDeathHit();
       }
     }
   }

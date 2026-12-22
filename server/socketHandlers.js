@@ -3,6 +3,7 @@ const {
   MAX_PER_TEAM,
   sanitizeElement,
   sanitizeStyle,
+  sanitizeMap,
   getOrCreateRoom,
   getRoom,
   getAllRooms,
@@ -14,8 +15,47 @@ const {
   createPlayer,
   canStartMatch,
   getPublicRoomState,
-  resetPlayersForNextRound
+  resetPlayersForNextRound,
+  resetRoomToLobby
 } = require('./roomManager');
+
+function recordCombatStats(attacker, target, dmg, isShot = false) {
+  if (attacker && attacker.stats) {
+    attacker.stats.damageDealt += dmg;
+    if (isShot) attacker.stats.shotsHit += 1;
+    if (target && target.hp <= 0) attacker.stats.kos += 1;
+  }
+}
+
+function buildMatchStats(room) {
+  const rows = Object.values(room.players).map(p => {
+    const s = p.stats || { damageDealt: 0, kos: 0, shotsFired: 0, shotsHit: 0, pickups: 0 };
+    const acc = s.shotsFired > 0 ? Math.round((s.shotsHit / s.shotsFired) * 100) : 0;
+    return {
+      id: p.id,
+      name: p.name,
+      team: p.team,
+      element: p.element,
+      style: p.style,
+      damageDealt: Math.round(s.damageDealt),
+      kos: s.kos,
+      accuracy: acc,
+      pickups: s.pickups
+    };
+  });
+  rows.sort((a, b) => b.damageDealt - a.damageDealt || b.kos - a.kos);
+  if (rows.length > 0 && rows[0].damageDealt > 0) {
+    rows[0].mvp = true;
+  }
+  return rows;
+}
+
+const CELL_PICKUP_TYPES = [
+  { type: 'heal', label: '=SUM(+25)', color: '#16a34a' },
+  { type: 'speed', label: '=SPEED()*2', color: '#2563eb' },
+  { type: 'freeze', label: '=FREEZE()', color: '#0891b2' },
+  { type: 'hazard', label: '#REF!', color: '#dc2626' }
+];
 
 function broadcastLobby(io, roomId) {
   const room = getRoom(roomId);
@@ -24,6 +64,7 @@ function broadcastLobby(io, roomId) {
     hostId: room ? room.hostId : null,
     canStart: room ? canStartMatch(room) : false,
     phase: room ? room.phase : 'lobby',
+    maxRounds: room ? (room.maxRounds || 3) : 3,
     countdown: room ? room.countdown : 0,
     teamCounts: room ? getTeamCounts(room) : { A: 0, B: 0 },
     slots: room ? getTeamSlots(room) : { A: [null, null, null, null], B: [null, null, null, null] },
@@ -92,6 +133,10 @@ function startMatchIntro(io, room) {
   setTimeout(() => {
     if (!getRoom(room.id)) return;
     room.phase = 'playing';
+    room.roundStartedAt = Date.now();
+    room.suddenDeathLevel = 0;
+    room.cellPickups = [];
+    room.lastPickupAt = Date.now();
     room.formula = `=FIGHT(TeamA, TeamB) // Round ${room.round}`;
     io.to(room.id).emit('matchStart', getPublicRoomState(room));
     broadcastLobby(io, room.id);
@@ -119,20 +164,34 @@ function checkTeamElimination(io, room) {
 function finishRound(io, room, winnerTeam, formulaText) {
   room.roundOver = true;
   room.scores[winnerTeam] = (room.scores[winnerTeam] || 0) + 1;
-  room.formula = formulaText;
+  const maxRounds = room.maxRounds || 3;
+  const winsNeeded = Math.ceil(maxRounds / 2);
+  const matchOver = room.scores[winnerTeam] >= winsNeeded;
+  room.formula = matchOver
+    ? `=CHAMPION("Team ${winnerTeam} WINS BEST OF ${maxRounds}!")`
+    : formulaText;
 
   io.to(room.id).emit('roundEnd', {
     winnerTeam,
     scores: room.scores,
     round: room.round,
-    formula: room.formula
+    maxRounds,
+    matchOver,
+    formula: room.formula,
+    matchStats: buildMatchStats(room)
   });
 
   setTimeout(() => {
     if (!getRoom(room.id)) return;
-    resetPlayersForNextRound(room);
-    io.to(room.id).emit('roundStart', getPublicRoomState(room));
-  }, 2500);
+    if (matchOver) {
+      resetRoomToLobby(room);
+      io.to(room.id).emit('matchEndedToLobby', getPublicRoomState(room));
+      broadcastLobby(io, room.id);
+    } else {
+      resetPlayersForNextRound(room);
+      io.to(room.id).emit('roundStart', getPublicRoomState(room));
+    }
+  }, matchOver ? 5000 : 4500);
 }
 
 function registerSocketHandlers(io) {
@@ -156,6 +215,44 @@ function registerSocketHandlers(io) {
               targetHp: p.hp
             });
           }
+        }
+      }
+
+      // Interactive Cell Hazards & Power-Ups (spawn every 7s, max 3 active)
+      if (!room.cellPickups) room.cellPickups = [];
+      room.cellPickups = room.cellPickups.filter(cp => cp.expiresAt > now);
+      if (room.cellPickups.length < 3 && now - (room.lastPickupAt || 0) >= 7000) {
+        room.lastPickupAt = now;
+        const tpl = CELL_PICKUP_TYPES[Math.floor(Math.random() * CELL_PICKUP_TYPES.length)];
+        const sd = room.suddenDeathLevel || 0;
+        const minC = Math.min(8, sd + 1);
+        const maxC = Math.max(minC + 1, 18 - sd);
+        const c = minC + Math.floor(Math.random() * (maxC - minC + 1));
+        const maxR = Math.max(4, 25 - sd);
+        const r = 3 + Math.floor(Math.random() * (maxR - 3));
+        const pickup = {
+          id: `cell-${now}-${Math.random().toString(36).slice(2, 6)}`,
+          c,
+          r,
+          type: tpl.type,
+          label: tpl.label,
+          color: tpl.color,
+          expiresAt: now + 18000
+        };
+        room.cellPickups.push(pickup);
+        io.to(room.id).emit('cellPickupSpawned', { pickup });
+      }
+
+      // Sudden Death: after 45s, shrink outer columns & raise #N/A error rows every 5s (up to level 6)
+      if (room.roundStartedAt && now - room.roundStartedAt >= 45000) {
+        const targetLevel = Math.min(6, 1 + Math.floor((now - room.roundStartedAt - 45000) / 5000));
+        if (targetLevel > (room.suddenDeathLevel || 0)) {
+          room.suddenDeathLevel = targetLevel;
+          room.formula = `=SUDDEN_DEATH("Level ${targetLevel}: #N/A ZONE EXPANDING!")`;
+          io.to(room.id).emit('suddenDeathUpdate', {
+            level: targetLevel,
+            formula: room.formula
+          });
         }
       }
     }
@@ -358,6 +455,7 @@ function registerSocketHandlers(io) {
       if (target.style === 'sentinel') dmg = Math.max(4, Math.round(dmg * 0.8));
       target.hp = Math.max(0, target.hp - dmg);
       target.lastHitAt = Date.now();
+      recordCombatStats(attacker, target, dmg, false);
 
       const fnName = isSwingKick ? 'SWING_KICK' : 'PUNCH';
       room.formula = `=${fnName}("${attacker.name}", "${target.name}", -${dmg})`;
@@ -381,6 +479,7 @@ function registerSocketHandlers(io) {
       const room = currentRoomId && getRoom(currentRoomId);
       const p = room && room.players[socket.id];
       if (!p || p.hp <= 0 || room.phase !== 'playing') return;
+      if (p.stats) p.stats.shotsFired += 1;
       socket.to(currentRoomId).emit('opponentWebShot', {
         ownerId: socket.id,
         team: p.team,
@@ -407,6 +506,7 @@ function registerSocketHandlers(io) {
       if (target.style === 'sentinel') dmg = Math.max(4, Math.round(dmg * 0.8));
       target.hp = Math.max(0, target.hp - dmg);
       target.lastHitAt = Date.now();
+      recordCombatStats(attacker, target, dmg, true);
       room.formula = `=${fnMap[el]}("${attacker.name}", "${target.name}", -${dmg})`;
 
       io.to(currentRoomId).emit('webbed', {
@@ -590,6 +690,148 @@ function registerSocketHandlers(io) {
       if (gained > 0) {
         io.to(currentRoomId).emit('healed', { targetId: socket.id, amount: gained, targetHp: p.hp });
       }
+    });
+
+    socket.on('selectMap', ({ mapId }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room) return;
+      if (room.phase !== 'lobby' && room.hostId !== socket.id) return;
+      room.mapId = sanitizeMap(mapId);
+      const mapNames = { sheet1: 'Sheet1 (Blank)', sheet2: 'Sheet2 (Merged Cells)', sheet3: 'Sheet3 (Pivot Table)' };
+      room.formula = `=SHEET("${mapNames[room.mapId]}")`;
+      io.to(currentRoomId).emit('mapChanged', { mapId: room.mapId, formula: room.formula });
+    });
+
+    socket.on('selectRounds', ({ maxRounds }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room || room.phase !== 'lobby') return;
+      room.maxRounds = maxRounds === 5 ? 5 : 3;
+      room.formula = `=ROUNDS("Best of ${room.maxRounds}")`;
+      io.to(currentRoomId).emit('roundsChanged', { maxRounds: room.maxRounds, formula: room.formula });
+      broadcastLobby(io, currentRoomId);
+    });
+
+    socket.on('claimCellPickup', ({ pickupId }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room || room.roundOver || room.phase !== 'playing') return;
+      const p = room.players[socket.id];
+      if (!p || p.hp <= 0 || !room.cellPickups) return;
+
+      const idx = room.cellPickups.findIndex(cp => cp.id === pickupId);
+      if (idx === -1) return;
+      const [pickup] = room.cellPickups.splice(idx, 1);
+
+      if (p.stats) p.stats.pickups += 1;
+
+      if (pickup.type === 'heal') {
+        const prevHp = p.hp;
+        p.hp = Math.min(MAX_HP, p.hp + 25);
+        room.formula = `=SUM("${p.name}", +${p.hp - prevHp} HP)`;
+        io.to(currentRoomId).emit('healed', { targetId: socket.id, amount: p.hp - prevHp, targetHp: p.hp });
+      } else if (pickup.type === 'speed') {
+        room.formula = `=SPEED("${p.name}")*2`;
+      } else if (pickup.type === 'freeze') {
+        room.formula = `=FREEZE_PANES("${p.name}")`;
+      } else if (pickup.type === 'hazard') {
+        const dmg = 18;
+        p.hp = Math.max(0, p.hp - dmg);
+        p.lastHitAt = Date.now();
+        room.formula = `#REF!("${p.name}", -${dmg})`;
+        io.to(currentRoomId).emit('hitApplied', {
+          attackerId: null,
+          targetId: socket.id,
+          damage: dmg,
+          kx: (Math.random() < 0.5 ? -1 : 1) * 320,
+          ky: -260,
+          targetHp: p.hp,
+          formula: room.formula
+        });
+        if (p.hp <= 0) checkTeamElimination(io, room);
+      }
+
+      io.to(currentRoomId).emit('cellPickupClaimed', {
+        pickupId,
+        playerId: socket.id,
+        type: pickup.type,
+        c: pickup.c,
+        r: pickup.r,
+        formula: room.formula
+      });
+    });
+
+    socket.on('elementalCombo', ({ type, x, y, vx, vy }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room || room.roundOver || room.phase !== 'playing') return;
+      const caster = room.players[socket.id];
+      if (!caster) return;
+      const now = Date.now();
+      const fnMap = { steam: 'STEAM_CLOUD', fire_tornado: 'FIRE_TORNADO', mud: 'MUD_TRAP' };
+      const durMap = { steam: 5500, fire_tornado: 4500, mud: 6500 };
+      if (!fnMap[type]) return;
+      room.formula = `=${fnMap[type]}("${caster.name}")`;
+      io.to(currentRoomId).emit('comboSpawned', {
+        combo: {
+          id: `combo-${type}-${socket.id}-${now}`,
+          ownerId: socket.id,
+          team: caster.team,
+          type,
+          x,
+          y,
+          vx: vx || 0,
+          vy: vy || 0,
+          r: type === 'fire_tornado' ? 68 : 74,
+          expiresAt: now + durMap[type]
+        },
+        formula: room.formula
+      });
+    });
+
+    socket.on('comboHit', ({ targetId, type }) => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room || room.roundOver || room.phase !== 'playing') return;
+      const attacker = room.players[socket.id];
+      const target = room.players[targetId];
+      if (!attacker || !target || attacker.hp <= 0 || target.hp <= 0) return;
+      if (attacker.team === target.team) return;
+
+      const dmg = type === 'fire_tornado' ? 10 : type === 'steam' ? 4 : 3;
+      target.hp = Math.max(0, target.hp - dmg);
+      target.lastHitAt = Date.now();
+      recordCombatStats(attacker, target, dmg, false);
+
+      room.formula = `=COMBO_${(type || 'HIT').toUpperCase()}("${attacker.name}", "${target.name}", -${dmg})`;
+      io.to(currentRoomId).emit('hitApplied', {
+        attackerId: socket.id,
+        targetId,
+        damage: dmg,
+        kx: type === 'fire_tornado' ? (target.x >= attacker.x ? 1 : -1) * 320 : 0,
+        ky: type === 'fire_tornado' ? -240 : -30,
+        slowMs: type === 'mud' ? 1600 : 0,
+        targetHp: target.hp,
+        formula: room.formula
+      });
+      if (target.hp <= 0) checkTeamElimination(io, room);
+    });
+
+    socket.on('suddenDeathHit', () => {
+      const room = currentRoomId && getRoom(currentRoomId);
+      if (!room || room.roundOver || room.phase !== 'playing' || !room.suddenDeathLevel) return;
+      const p = room.players[socket.id];
+      if (!p || p.hp <= 0) return;
+      const dmg = 8;
+      p.hp = Math.max(0, p.hp - dmg);
+      p.lastHitAt = Date.now();
+      room.formula = `#N/A("${p.name}", -${dmg})`;
+      io.to(currentRoomId).emit('hitApplied', {
+        attackerId: null,
+        targetId: socket.id,
+        damage: dmg,
+        kx: 0,
+        ky: -160,
+        targetHp: p.hp,
+        formula: room.formula
+      });
+      if (p.hp <= 0) checkTeamElimination(io, room);
     });
 
     socket.on('requestSync', () => {
