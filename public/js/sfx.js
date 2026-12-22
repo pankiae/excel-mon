@@ -3,6 +3,8 @@ import { AVATARS } from '../avatars/index.js';
 
 let audioCtx = null;
 let masterGain = null;
+const rawArrayBuffers = {};
+const rawFetchPromises = {};
 const sampleBuffers = {};
 const sampleLoading = {};
 
@@ -13,8 +15,28 @@ for (const av of Object.values(AVATARS)) {
   if (av.audio?.skillBurn?.url) SAMPLE_URLS[`${av.id}_skillBurn`] = av.audio.skillBurn.url;
 }
 
-function getCtx() {
-  if (state.bossMode || state.sfxMuted) return null;
+function fetchRawSample(key) {
+  if (rawArrayBuffers[key]) return Promise.resolve(rawArrayBuffers[key]);
+  if (rawFetchPromises[key]) return rawFetchPromises[key];
+  const url = SAMPLE_URLS[key];
+  if (!url) return Promise.resolve(null);
+  rawFetchPromises[key] = fetch(url, { cache: 'force-cache' })
+    .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then(buf => {
+      rawArrayBuffers[key] = buf;
+      return buf;
+    })
+    .catch(() => {
+      rawFetchPromises[key] = null;
+      return null;
+    });
+  return rawFetchPromises[key];
+}
+
+// Pre-fetch every avatar audio file into local browser memory immediately on page load
+Object.keys(SAMPLE_URLS).forEach(fetchRawSample);
+
+function ensureAudioCtx() {
   if (!audioCtx) {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return null;
@@ -30,38 +52,50 @@ function getCtx() {
   return audioCtx;
 }
 
+function getCtx() {
+  if (state.bossMode || state.sfxMuted) return null;
+  return ensureAudioCtx();
+}
+
 function loadSample(key) {
-  if (sampleBuffers[key] || sampleLoading[key] || !audioCtx) return;
-  const url = SAMPLE_URLS[key];
-  if (!url) return;
-  sampleLoading[key] = fetch(url)
-    .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
-    .then(buf => audioCtx.decodeAudioData(buf))
+  if (sampleBuffers[key]) return Promise.resolve(sampleBuffers[key]);
+  if (sampleLoading[key]) return sampleLoading[key];
+  const ctx = ensureAudioCtx();
+  if (!ctx || !SAMPLE_URLS[key]) return Promise.resolve(null);
+  sampleLoading[key] = fetchRawSample(key)
+    .then(buf => (buf ? ctx.decodeAudioData(buf.slice(0)) : null))
     .then(decoded => {
-      sampleBuffers[key] = decoded;
+      if (decoded) sampleBuffers[key] = decoded;
+      return decoded;
     })
     .catch(() => {
       sampleLoading[key] = null;
+      return null;
     });
+  return sampleLoading[key];
 }
 
 function preloadAllSamples() {
   Object.keys(SAMPLE_URLS).forEach(loadSample);
 }
 
-function playSample(key, { gainVal = 0.9, maxDuration = null, targetDuration = null, fadeOut = 0.25, rate = 1.0 } = {}) {
-  const ctx = getCtx();
-  if (!ctx || !masterGain) return false;
-  const buffer = sampleBuffers[key];
-  if (!buffer) {
-    loadSample(key);
-    return false;
-  }
+// Unlock Web Audio & decode all samples on the very first user gesture so shot #1 never misses
+function unlockAudio() {
+  ensureAudioCtx();
+  preloadAllSamples();
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+  window.addEventListener('keydown', unlockAudio, { once: true, passive: true });
+}
+
+function playBufferNow(ctx, buffer, { gainVal = 0.9, maxDuration = null, targetDuration = null, fadeOut = 0.25, rate = 1.0 } = {}) {
+  if (!ctx || !masterGain || !buffer) return;
   const now = ctx.currentTime;
   const src = ctx.createBufferSource();
   src.buffer = buffer;
 
-  // If targetDuration is provided, speed up playback so the full clip finishes within targetDuration
+  // Use at least the requested rate (e.g. 4x for shots); if targetDuration is shorter, speed up further
   const effectiveRate = targetDuration ? Math.max(rate, buffer.duration / targetDuration) : rate;
   src.playbackRate.value = effectiveRate;
 
@@ -80,6 +114,22 @@ function playSample(key, { gainVal = 0.9, maxDuration = null, targetDuration = n
   gain.connect(masterGain);
   src.start(now);
   src.stop(now + playDur);
+}
+
+function playSample(key, opts = {}) {
+  const ctx = getCtx();
+  if (!ctx || !masterGain) return false;
+  const buffer = sampleBuffers[key];
+  if (buffer) {
+    playBufferNow(ctx, buffer, opts);
+    return true;
+  }
+  // If still decoding on the first click, play as soon as decode finishes instead of dropping it
+  loadSample(key).then(decoded => {
+    if (decoded && !state.bossMode && !state.sfxMuted) {
+      playBufferNow(ctx, decoded, opts);
+    }
+  });
   return true;
 }
 
@@ -171,7 +221,7 @@ export const sfx = {
     const av = AVATARS[el];
     if (av?.audio?.shot?.url) {
       const cfg = av.audio.shot;
-      if (playSample(`${av.id}_shot`, { gainVal: cfg.gain, targetDuration: cfg.targetDuration, fadeOut: cfg.fadeOut })) {
+      if (playSample(`${av.id}_shot`, { gainVal: cfg.gain, targetDuration: cfg.targetDuration, fadeOut: cfg.fadeOut, rate: 4.0 })) {
         return;
       }
     }
