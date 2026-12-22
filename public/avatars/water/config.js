@@ -20,8 +20,7 @@ export const waterAvatar = {
     duration: 10.0
   },
   audio: {
-    // Drop MP3 files into public/avatars/water/audio/ and reference them here:
-    shot: null,
-    skill: null
+    shot: { url: 'avatars/water/audio/shot.mp3', targetDuration: 0.5, fadeOut: 0.06, gain: 0.9 },
+    skill: { url: 'avatars/water/audio/skill.mp3', maxDuration: 6.0, fadeOut: 0.8, gain: 0.65 }
   }
 };

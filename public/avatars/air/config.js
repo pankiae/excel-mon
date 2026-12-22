@@ -20,8 +20,7 @@ export const airAvatar = {
     spinDuration: 3.0
   },
   audio: {
-    // Drop MP3 files into public/avatars/air/audio/ and reference them here:
-    shot: null,
-    skill: null
+    shot: { url: 'avatars/air/audio/shot.mp3', targetDuration: 0.5, fadeOut: 0.06, gain: 0.95 },
+    skill: { url: 'avatars/air/audio/skill.mp3?v=2', maxDuration: 3.5, fadeOut: 0.6, gain: 0.9 }
   }
 };

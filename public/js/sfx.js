@@ -6,10 +6,12 @@ let masterGain = null;
 const sampleBuffers = {};
 const sampleLoading = {};
 
-const SAMPLE_URLS = {
-  fireLavaShot: AVATARS.fire.audio.shot.url,
-  fireWoodBurn: AVATARS.fire.audio.skillBurn.url
-};
+const SAMPLE_URLS = {};
+for (const av of Object.values(AVATARS)) {
+  if (av.audio?.shot?.url) SAMPLE_URLS[`${av.id}_shot`] = av.audio.shot.url;
+  if (av.audio?.skill?.url) SAMPLE_URLS[`${av.id}_skill`] = av.audio.skill.url;
+  if (av.audio?.skillBurn?.url) SAMPLE_URLS[`${av.id}_skillBurn`] = av.audio.skillBurn.url;
+}
 
 function getCtx() {
   if (state.bossMode || state.sfxMuted) return null;
@@ -166,12 +168,14 @@ export const sfx = {
     }
   },
   playShoot(el) {
-    if (el === 'fire') {
-      const cfg = AVATARS.fire.audio.shot;
-      if (playSample('fireLavaShot', { gainVal: cfg.gain, targetDuration: cfg.targetDuration, fadeOut: cfg.fadeOut })) {
+    const av = AVATARS[el];
+    if (av?.audio?.shot?.url) {
+      const cfg = av.audio.shot;
+      if (playSample(`${av.id}_shot`, { gainVal: cfg.gain, targetDuration: cfg.targetDuration, fadeOut: cfg.fadeOut })) {
         return;
       }
-      // Fallback if sample is still loading
+    }
+    if (el === 'fire') {
       tone(420, 140, 0.16, 'sawtooth', 0.09, 0.02);
       noiseBurst(0.18, 950, 0.16, 0.01, 0.9);
     } else if (el === 'water') {
@@ -188,6 +192,13 @@ export const sfx = {
     }
   },
   playSkill(el) {
+    const av = AVATARS[el];
+    if (av?.audio?.skill?.url) {
+      const cfg = av.audio.skill;
+      if (playSample(`${av.id}_skill`, { gainVal: cfg.gain, maxDuration: cfg.maxDuration, fadeOut: cfg.fadeOut })) {
+        return;
+      }
+    }
     if (el === 'fire') {
       // Pre-warm audio & play subtle drop whoosh; real wood fire sample plays when Q lands & burns
       getCtx();
@@ -206,7 +217,7 @@ export const sfx = {
   },
   playFireWoodBurn(duration) {
     const cfg = AVATARS.fire.audio.skillBurn;
-    playSample('fireWoodBurn', {
+    playSample('fire_skillBurn', {
       gainVal: cfg.gain,
       maxDuration: duration || cfg.maxDuration,
       fadeOut: cfg.fadeOut,

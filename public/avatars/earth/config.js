@@ -19,8 +19,7 @@ export const earthAvatar = {
     cooldown: 4.0
   },
   audio: {
-    // Drop MP3 files into public/avatars/earth/audio/ and reference them here:
-    shot: null,
-    skill: null
+    shot: { url: 'avatars/earth/audio/shot.mp3', targetDuration: 0.5, fadeOut: 0.06, gain: 0.9 },
+    skill: { url: 'avatars/earth/audio/skill.mp3', maxDuration: 1.8, fadeOut: 0.35, gain: 0.95 }
   }
 };
