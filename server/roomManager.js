@@ -158,9 +158,7 @@ function createPlayer(socketId, name, team, slotIndex, element = 'fire', style =
 function canStartMatch(room) {
   if (!room || room.phase !== 'lobby') return false;
   const players = Object.values(room.players);
-  const teamA = players.filter(p => p.team === 'A');
-  const teamB = players.filter(p => p.team === 'B');
-  return players.length >= 2 && teamA.length >= 1 && teamB.length >= 1 && players.every(p => p.ready);
+  return players.length >= 1 && players.every(p => p.ready);
 }
 
 function getPublicRoomState(room) {

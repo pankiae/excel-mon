@@ -260,8 +260,8 @@ export function createNetwork() {
       btnStartMatch.disabled = !canStart;
       btnStartMatch.textContent = canStart ? 'Start Match →' : 'Waiting for Ready...';
       hostHintEl.textContent = canStart
-        ? 'Everyone is ready! Click Start Match to begin.'
-        : 'You are the room host. All players must be Ready (1+ per team).';
+        ? 'Ready! Click Start Match to begin (solo testing enabled).'
+        : 'You are the room host. All players must be Ready (1+ player for solo testing).';
     } else {
       btnStartMatch.classList.add('hidden');
       hostHintEl.textContent = canStart
