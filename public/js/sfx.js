@@ -46,7 +46,7 @@ function preloadAllSamples() {
   Object.keys(SAMPLE_URLS).forEach(loadSample);
 }
 
-function playSample(key, { gainVal = 0.9, maxDuration = null, fadeOut = 0.25, rate = 1.0 } = {}) {
+function playSample(key, { gainVal = 0.9, maxDuration = null, targetDuration = null, fadeOut = 0.25, rate = 1.0 } = {}) {
   const ctx = getCtx();
   if (!ctx || !masterGain) return false;
   const buffer = sampleBuffers[key];
@@ -57,12 +57,17 @@ function playSample(key, { gainVal = 0.9, maxDuration = null, fadeOut = 0.25, ra
   const now = ctx.currentTime;
   const src = ctx.createBufferSource();
   src.buffer = buffer;
-  src.playbackRate.value = rate;
+
+  // If targetDuration is provided, speed up playback so the full clip finishes within targetDuration
+  const effectiveRate = targetDuration ? Math.max(rate, buffer.duration / targetDuration) : rate;
+  src.playbackRate.value = effectiveRate;
 
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(gainVal, now);
 
-  const playDur = maxDuration ? Math.min(maxDuration, buffer.duration / rate) : buffer.duration / rate;
+  const playDur = maxDuration
+    ? Math.min(maxDuration, buffer.duration / effectiveRate)
+    : buffer.duration / effectiveRate;
   if (fadeOut > 0 && playDur > fadeOut) {
     gain.gain.setValueAtTime(gainVal, now + playDur - fadeOut);
     gain.gain.exponentialRampToValueAtTime(0.001, now + playDur);
@@ -161,9 +166,8 @@ export const sfx = {
   },
   playShoot(el) {
     if (el === 'fire') {
-      // Real recorded hot lava & ash burst sample (with tiny pitch variation so shots feel natural)
-      const rate = 0.95 + Math.random() * 0.12;
-      if (playSample('fireLavaShot', { gainVal: 0.9, maxDuration: 1.1, fadeOut: 0.25, rate })) {
+      // Play the entire fire whoosh clip completely within 0.5s
+      if (playSample('fireLavaShot', { gainVal: 0.95, targetDuration: 0.5, fadeOut: 0.06 })) {
         return;
       }
       // Fallback if sample is still loading
