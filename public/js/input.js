@@ -86,8 +86,9 @@ export function bindInput(canvas, net, renderer) {
     state.mouse.y = pos.y;
 
     if (e.button === 0) {
-      // Left-Click hold: pull back crossbow string
+      // Left-Click hold: fire immediately and keep auto-firing while held
       state.mouse.leftDown = true;
+      tryWebShot(net.emitFireWebShot);
     } else if (e.button === 2) {
       // Right-Click: Shoot web tether / web-zip
       tryAttachWeb(pos.x, pos.y);
@@ -96,10 +97,6 @@ export function bindInput(canvas, net, renderer) {
 
   window.addEventListener('mouseup', (e) => {
     if (e.button === 0) {
-      if (state.mouse.leftDown && state.joined && state.phase === 'playing' && !state.bossMode && !state.roundOver) {
-        // Release Left-Click: fire crossbow bolt with snap release!
-        tryWebShot(net.emitFireWebShot);
-      }
       state.mouse.leftDown = false;
       state.me.bowPull = 0;
     } else if (e.button === 2) {

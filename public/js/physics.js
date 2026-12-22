@@ -266,8 +266,13 @@ export function updatePhysics(dt, net) {
     me.reloadProgress = 1;
   }
 
-  // Crossbow pull-back charge (only when reloaded & holding Left-Click) & snap-release decay
-  if (state.mouse.leftDown && me.webShotCooldown <= 0 && !me.web && !me.climbing) {
+  // Continuous auto-fire while holding Left-Click (uses existing cooldown & projectile speed)
+  if (state.mouse.leftDown && state.phase === 'playing' && !state.roundOver && !state.bossMode) {
+    if (me.webShotCooldown <= 0 && !state.webProjectiles.some(p => p.fromMe)) {
+      tryWebShot(net.emitFireWebShot);
+    }
+  }
+  if (state.mouse.leftDown && !me.web && !me.climbing) {
     me.bowPull = Math.min(1, me.bowPull + dt * 4.5);
   } else {
     me.bowPull = Math.max(0, me.bowPull - dt * 8);
