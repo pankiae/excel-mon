@@ -85,6 +85,7 @@ export function tryAttachWeb(tx, ty) {
     };
     me.onGround = false;
     me.climbing = false;
+    sfx.playWebZip();
   }
 }
 
@@ -97,6 +98,7 @@ export function tryMelee(emitMeleeHit) {
   me.comboStep = ((me.comboStep || 0) + 1) % 3;
   me.attackTimer = 0.18;
   me.attackCooldown = style === 'striker' ? 0.26 : 0.38;
+  sfx.playSwing(Boolean(me.web) || (style === 'striker' && me.comboStep === 2));
 
   const reach = style === 'striker' ? 76 : 68;
   const kbMult = style === 'sentinel' ? 1.3 : 1;
@@ -152,6 +154,7 @@ export function tryWebShot(emitFireWebShot) {
     life: 1.0
   };
   webProjectiles.push({ ...proj, fromMe: true });
+  sfx.playShoot(el);
   emitFireWebShot(proj);
 }
 
@@ -162,6 +165,7 @@ export function tryElementalSkill(emitElementalSkill) {
 
   const el = state.myElement || 'fire';
   me.skillCooldown = state.myStyle === 'bender' ? 3.0 : 4.0;
+  sfx.playSkill(el);
   updateHud();
 
   if (el === 'fire') {

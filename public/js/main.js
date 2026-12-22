@@ -2,12 +2,22 @@ import { createRenderer } from './renderer.js';
 import { createNetwork } from './network.js';
 import { bindInput } from './input.js';
 import { updatePhysics } from './physics.js';
+import { state } from './state.js';
 
 const canvas = document.getElementById('game-canvas');
 const viewport = document.getElementById('sheet-viewport');
 
 const renderer = createRenderer(canvas, viewport);
 const net = createNetwork();
+
+// Wire SFX Mute/Unmute toggle button in bottom status bar
+const btnSfxToggle = document.getElementById('btn-sfx-toggle');
+if (btnSfxToggle) {
+  btnSfxToggle.addEventListener('click', () => {
+    state.sfxMuted = !state.sfxMuted;
+    btnSfxToggle.textContent = state.sfxMuted ? '🔇 SFX Off' : '🔊 SFX On';
+  });
+}
 
 // Wire bottom Excel sheet tabs for map selection
 document.querySelectorAll('.sheet-tab[data-map]').forEach((tab) => {

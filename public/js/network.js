@@ -387,11 +387,14 @@ export function createNetwork() {
         state.me.vy += ky || 0;
       }
       state.me.web = null;
-      if (slipMs) state.me.slippingUntil = performance.now() + slipMs;
+      if (slipMs) {
+        state.me.slippingUntil = performance.now() + slipMs;
+        sfx.playSlip();
+      }
       if (knockdownMs) state.me.knockdownUntil = performance.now() + knockdownMs;
       if (slowMs) state.me.webbedUntil = performance.now() + slowMs;
       state.screenShake = Math.max(state.screenShake, damage >= 14 ? 8 : 4);
-      sfx.playHit();
+      sfx.playHit(damage >= 14);
     }
     if (attackerId === state.myId) {
       state.screenShake = Math.max(state.screenShake, 3);
@@ -408,6 +411,7 @@ export function createNetwork() {
   socket.on('opponentWebShot', (proj) => {
     if (document.hidden) return;
     state.webProjectiles.push({ ...proj, fromMe: false });
+    sfx.playShoot(proj.element || 'fire');
   });
 
   socket.on('webbed', ({ attackerId, targetId, element, damage, kx, ky, targetHp, durationMs, formula }) => {
@@ -501,6 +505,7 @@ export function createNetwork() {
     const t = targetId === state.myId ? state.me : state.players[targetId];
     if (t && !document.hidden) {
       state.hitEffects.push({ x: t.x, y: t.y, text: `+${amount}`, life: 0.7, color: '#16a34a' });
+      if (targetId === state.myId) sfx.playHeal();
     }
     updateHud();
   });
@@ -605,6 +610,7 @@ export function createNetwork() {
     state.roundOver = true;
     state.matchStats = matchStats || [];
     sfx.playKO();
+    sfx.playRoundWin(Boolean(matchOver));
     if (!state.bossMode) {
       setFormula(formula);
       showBanner(matchOver ? `🏆 TEAM ${winnerTeam} WINS THE MATCH!` : `TEAM ${winnerTeam} WINS THE ROUND!`);
