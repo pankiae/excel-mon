@@ -19,6 +19,7 @@ import {
 import { state } from './state.js';
 import { updateHud } from './hud.js';
 import { sfx } from './sfx.js';
+import { getAvatar } from '../avatars/index.js';
 
 export function tryDash() {
   const { me } = state;
@@ -143,8 +144,7 @@ export function tryWebShot(emitFireWebShot) {
 
   const angle = Math.atan2(mouse.y - me.y, mouse.x - me.x);
   const el = state.myElement || 'fire';
-  const speedMap = { fire: 1280, water: 1120, earth: 980, air: 1520 };
-  const speed = speedMap[el] || 1250;
+  const speed = getAvatar(el).projectile.speed || 1250;
   const proj = {
     x: me.x + Math.cos(angle) * 20,
     y: me.y + Math.sin(angle) * 20,
@@ -512,14 +512,14 @@ export function updatePhysics(dt, net) {
 
     // Elemental trail particle (frame-rate independent)
     if (Math.random() < 0.65 * dt * 60) {
-      const pColors = { fire: '#fb923c', water: '#38bdf8', earth: '#a8a29e', air: '#5eead4' };
+      const pColor = getAvatar(p.element || 'fire').colors.particle || '#fb923c';
       state.particles.push({
         x: p.x,
         y: p.y,
         vx: (Math.random() - 0.5) * 40,
         vy: (Math.random() - 0.5) * 40,
         r: 2.6,
-        color: pColors[p.element || 'fire'] || '#fb923c',
+        color: pColor,
         life: 0.2,
         maxLife: 0.2
       });

@@ -1,4 +1,5 @@
 import { state } from './state.js';
+import { AVATARS } from '../avatars/index.js';
 
 let audioCtx = null;
 let masterGain = null;
@@ -6,8 +7,8 @@ const sampleBuffers = {};
 const sampleLoading = {};
 
 const SAMPLE_URLS = {
-  fireLavaShot: 'audio/fire_lava_shot.mp3?v=2',
-  fireWoodBurn: 'audio/fire_wood_burn.mp3?v=2'
+  fireLavaShot: AVATARS.fire.audio.shot.url,
+  fireWoodBurn: AVATARS.fire.audio.skillBurn.url
 };
 
 function getCtx() {
@@ -166,8 +167,8 @@ export const sfx = {
   },
   playShoot(el) {
     if (el === 'fire') {
-      // Play the entire fire whoosh clip completely within 0.5s
-      if (playSample('fireLavaShot', { gainVal: 0.95, targetDuration: 0.5, fadeOut: 0.06 })) {
+      const cfg = AVATARS.fire.audio.shot;
+      if (playSample('fireLavaShot', { gainVal: cfg.gain, targetDuration: cfg.targetDuration, fadeOut: cfg.fadeOut })) {
         return;
       }
       // Fallback if sample is still loading
@@ -203,8 +204,14 @@ export const sfx = {
       tone(360, 780, 0.28, 'triangle', 0.09);
     }
   },
-  playFireWoodBurn(duration = 3.5) {
-    playSample('fireWoodBurn', { gainVal: 0.95, maxDuration: duration, fadeOut: 0.65, rate: 1.0 });
+  playFireWoodBurn(duration) {
+    const cfg = AVATARS.fire.audio.skillBurn;
+    playSample('fireWoodBurn', {
+      gainVal: cfg.gain,
+      maxDuration: duration || cfg.maxDuration,
+      fadeOut: cfg.fadeOut,
+      rate: 1.0
+    });
   },
   playSlip() {
     noiseBurst(0.12, 2400, 0.1);

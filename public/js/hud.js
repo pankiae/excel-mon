@@ -1,4 +1,5 @@
 import { state } from './state.js';
+import { AVATARS } from '../avatars/index.js';
 
 const myHudEl = document.getElementById('my-hud');
 const myDotEl = document.getElementById('my-dot');
@@ -44,7 +45,7 @@ export function updateHud() {
   myHudEl.classList.toggle('p2', !isTeamA);
   myDotEl.classList.toggle('p1-dot', isTeamA);
   myDotEl.classList.toggle('p2-dot', !isTeamA);
-  const elIcons = { fire: '🔥', water: '💧', earth: '🪨', air: '💨' };
+  const elIcons = Object.fromEntries(Object.values(AVATARS).map((a) => [a.id, a.icon]));
   const styleLabels = {
     striker: '🥋 Striker',
     acrobat: '⚡ Acrobat',

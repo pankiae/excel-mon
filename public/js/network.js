@@ -1,5 +1,6 @@
 import { state } from './state.js';
 import { sfx } from './sfx.js';
+import { AVATARS, getAvatar } from '../avatars/index.js';
 import {
   updateHud,
   setScores,
@@ -48,12 +49,9 @@ export function createNetwork() {
   const stylePicker = document.getElementById('style-picker');
   const styleDescEl = document.getElementById('style-desc');
 
-  const ELEMENT_META = {
-    fire: { icon: '🔥', desc: 'Wizard Fireball (12 dmg) · Q: Sky Lava Molotov' },
-    water: { icon: '💧', desc: 'Water Stream (9 dmg + slow) · Q: 10s Rain & Slip Knockdown' },
-    earth: { icon: '🪨', desc: 'Boulder (14 dmg + knockback) · Q: Rising Mountain Rock' },
-    air: { icon: '💨', desc: 'Mini Cyclone (8 dmg) · Q: Fast Cyclone (3s Spin)' }
-  };
+  const ELEMENT_META = Object.fromEntries(
+    Object.values(AVATARS).map((a) => [a.id, { icon: a.icon, desc: a.desc }])
+  );
 
   const STYLE_META = {
     striker: { icon: '🥋', desc: 'Striker: Fast 3-hit melee combos & extended reach' },
@@ -428,8 +426,8 @@ export function createNetwork() {
     }
     const t = targetId === state.myId ? state.me : state.players[targetId];
     if (t && !document.hidden) {
-      const elColors = { fire: '#ea580c', water: '#0284c7', earth: '#854d0e', air: '#0d9488' };
-      state.hitEffects.push({ x: t.x, y: t.y, text: `-${damage}`, life: 0.7, color: elColors[element] || '#1a73e8' });
+      const av = getAvatar(element);
+      state.hitEffects.push({ x: t.x, y: t.y, text: `-${damage}`, life: 0.7, color: av.colors.primary || '#1a73e8' });
     }
     updateHud();
   });
