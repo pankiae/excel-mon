@@ -6,8 +6,8 @@ const sampleBuffers = {};
 const sampleLoading = {};
 
 const SAMPLE_URLS = {
-  fireLavaShot: 'audio/fire_lava_shot.mp3',
-  fireWoodBurn: 'audio/fire_wood_burn.mp3'
+  fireLavaShot: 'audio/fire_lava_shot.mp3?v=2',
+  fireWoodBurn: 'audio/fire_wood_burn.mp3?v=2'
 };
 
 function getCtx() {
