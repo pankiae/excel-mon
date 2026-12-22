@@ -21,6 +21,6 @@ export const fireAvatar = {
   },
   audio: {
     shot: { url: 'avatars/fire/audio/shot.mp3?v=2', targetDuration: 0.5, fadeOut: 0.06, gain: 0.95 },
-    skillBurn: { url: 'avatars/fire/audio/skill_burn.mp3?v=2', maxDuration: 3.5, fadeOut: 0.65, gain: 0.95 }
+    skillBurn: { url: 'avatars/fire/audio/skill.mp3?v=2', maxDuration: 3.5, fadeOut: 0.65, gain: 0.95 }
   }
 };
