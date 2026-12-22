@@ -2,6 +2,13 @@ import { state } from './state.js';
 
 let audioCtx = null;
 let masterGain = null;
+const sampleBuffers = {};
+const sampleLoading = {};
+
+const SAMPLE_URLS = {
+  fireLavaShot: 'audio/fire_lava_shot.mp3',
+  fireWoodBurn: 'audio/fire_wood_burn.mp3'
+};
 
 function getCtx() {
   if (state.bossMode || state.sfxMuted) return null;
@@ -12,11 +19,60 @@ function getCtx() {
     masterGain = audioCtx.createGain();
     masterGain.gain.value = 0.85;
     masterGain.connect(audioCtx.destination);
+    preloadAllSamples();
   }
   if (audioCtx.state === 'suspended') {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
+}
+
+function loadSample(key) {
+  if (sampleBuffers[key] || sampleLoading[key] || !audioCtx) return;
+  const url = SAMPLE_URLS[key];
+  if (!url) return;
+  sampleLoading[key] = fetch(url)
+    .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then(buf => audioCtx.decodeAudioData(buf))
+    .then(decoded => {
+      sampleBuffers[key] = decoded;
+    })
+    .catch(() => {
+      sampleLoading[key] = null;
+    });
+}
+
+function preloadAllSamples() {
+  Object.keys(SAMPLE_URLS).forEach(loadSample);
+}
+
+function playSample(key, { gainVal = 0.9, maxDuration = null, fadeOut = 0.25, rate = 1.0 } = {}) {
+  const ctx = getCtx();
+  if (!ctx || !masterGain) return false;
+  const buffer = sampleBuffers[key];
+  if (!buffer) {
+    loadSample(key);
+    return false;
+  }
+  const now = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.playbackRate.value = rate;
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(gainVal, now);
+
+  const playDur = maxDuration ? Math.min(maxDuration, buffer.duration / rate) : buffer.duration / rate;
+  if (fadeOut > 0 && playDur > fadeOut) {
+    gain.gain.setValueAtTime(gainVal, now + playDur - fadeOut);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + playDur);
+  }
+
+  src.connect(gain);
+  gain.connect(masterGain);
+  src.start(now);
+  src.stop(now + playDur);
+  return true;
 }
 
 function tone(freq, endFreq, duration, type = 'sine', gainVal = 0.12, delay = 0) {
@@ -105,11 +161,14 @@ export const sfx = {
   },
   playShoot(el) {
     if (el === 'fire') {
-      // Clash of Clans Wizard-style Fireball: arcane spark + punchy flame fwoosh + sizzle
-      tone(880, 1680, 0.075, 'triangle', 0.11, 0);
+      // Real recorded hot lava & ash burst sample (with tiny pitch variation so shots feel natural)
+      const rate = 0.95 + Math.random() * 0.12;
+      if (playSample('fireLavaShot', { gainVal: 0.9, maxDuration: 1.1, fadeOut: 0.25, rate })) {
+        return;
+      }
+      // Fallback if sample is still loading
       tone(420, 140, 0.16, 'sawtooth', 0.09, 0.02);
       noiseBurst(0.18, 950, 0.16, 0.01, 0.9);
-      noiseBurst(0.14, 2400, 0.09, 0.06, 1.5);
     } else if (el === 'water') {
       noiseBurst(0.14, 2200, 0.11);
       tone(520, 280, 0.13, 'sine', 0.09);
@@ -125,17 +184,10 @@ export const sfx = {
   },
   playSkill(el) {
     if (el === 'fire') {
-      // Molotov Cocktail: glass bottle shatter + fuel ignition THOOM + roaring flame crackle
-      // 1. Glass bottle shatter pings
-      const glassFreqs = [3200, 4450, 2750, 5100, 3800];
-      glassFreqs.forEach((f, idx) => {
-        tone(f, f * 0.88, 0.055, 'sine', 0.08, idx * 0.016);
-      });
-      noiseBurst(0.09, 4200, 0.16, 0, 1.8);
-      // 2. Fuel ignition whoosh & roaring fire pool
-      tone(190, 52, 0.34, 'sawtooth', 0.15, 0.06);
-      noiseBurst(0.42, 520, 0.2, 0.06, 0.7);
-      noiseBurst(0.32, 1650, 0.11, 0.12, 1.4);
+      // Pre-warm audio & play subtle drop whoosh; real wood fire sample plays when Q lands & burns
+      getCtx();
+      noiseBurst(0.24, 620, 0.14, 0, 0.8);
+      tone(240, 95, 0.22, 'sawtooth', 0.08, 0);
     } else if (el === 'water') {
       noiseBurst(0.3, 1900, 0.13);
       tone(420, 640, 0.22, 'sine', 0.09);
@@ -146,6 +198,9 @@ export const sfx = {
       noiseBurst(0.32, 2600, 0.14);
       tone(360, 780, 0.28, 'triangle', 0.09);
     }
+  },
+  playFireWoodBurn(duration = 3.5) {
+    playSample('fireWoodBurn', { gainVal: 0.95, maxDuration: duration, fadeOut: 0.65, rate: 1.0 });
   },
   playSlip() {
     noiseBurst(0.12, 2400, 0.1);

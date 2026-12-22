@@ -598,6 +598,7 @@ export function updatePhysics(dt, net) {
         expiresAt: nowMs + 3500,
         lastTick: 0
       });
+      sfx.playFireWoodBurn(3.5);
       // Molotov burst sparks
       for (let k = 0; k < 10; k++) {
         const a = (Math.PI * 2 * k) / 10;
